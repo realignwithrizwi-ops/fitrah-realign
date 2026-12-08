@@ -1,0 +1,41 @@
+Build a mobile-first web app called "Fitrah Realign", with "by Realign with Rizwi" beneath the title. It helps busy Muslim women make room for khushu in about two minutes a day. It should feel like a gentle sister speaking, not automated advice. Calm, warm design with large text.
+
+FIRST VISIT
+- Ask for an optional first name.
+- Show "Why I made this" with placeholder text.
+- Say: "Bismillah. Take a moment. You don't have to have everything figured out. Let's make a little room for your heart today."
+On later visits show only "Bismillah. Take a moment." After a gap, also say "Welcome back."
+
+DAILY FLOW
+1. "How is your heart today?" Peaceful, Heavy, Restless, Overwhelmed, Disconnected, Grateful, Unsure. No explanation needed.
+2. If Peaceful or Grateful: ask "What helped you feel this way?", let her write or just save the moment, and add it to her garden. End there.
+3. Otherwise show an optional toggle: "I'm not able to pray today". Never ask or assume why.
+4. "What's hard right now?" then "Why?"
+- I don't feel like praying: Drained, Guilty, Distracted by my phone
+- My mind wanders in salah: Rushing, To-do list, Don't know what I'm saying
+- Quran feels distant: No time, Don't understand it, Feel behind
+- I'm overwhelmed: Home and kids, Work, No moment alone
+- I feel far and don't know why: Numb, Heavy-hearted, Going through the motions
+When the toggle is on, change salah wording to "I don't feel like worshipping" and "My mind wanders in dhikr or dua".
+5. Show the matching reply. Keep all replies in one easy-to-edit file, each with a praying and a non-praying version. Use clearly marked placeholders for all except this one:
+
+"I don't feel like praying" + "Guilty"
+PRAYING: "I hear you. Iman rises and falls. Feeling guilty may be your heart saying it still wants Him. Don't despair of His mercy. Come back as you are. Make wudu slowly, and with each part you wash, picture your sins falling away with the water. Then pause, breathe, and say: 'Ya Allah, even though I don't feel like praying today, I want to be Your beloved servant. Guide me there.' Now begin. Just this one salah."
+NOT PRAYING: "I hear you. Iman rises and falls. Feeling guilty may be your heart saying it still wants Him. Don't despair of His mercy. Wash your face slowly to settle yourself. Sit and say: 'Ya Allah, even though I feel far today, I want to be Your beloved servant. Guide me there.' Then say Astaghfirullah three times, meaning it."
+
+6. After the reply, offer "I'll carry this with me" or "I want to write something". Writing prompt: "What would you like to remember from this moment?"
+
+HEART GARDEN
+- Writing creates a flower. "I'll carry this with me" creates a bud, which blooms if she writes later.
+- Tapping either shows the date, feeling, reply and her words.
+- Nothing wilts or resets.
+- When she picks the same struggle again and wrote about it before, show: "Last time, you wrote this."
+
+RULES
+- No streaks, counts or scores.
+- No login, AI, database, analytics, tracking, ads, or third-party scripts or fonts.
+- Store everything on her device only.
+- Add a plain privacy page: entries stay on this device, and clearing browser data erases her garden and reflections.
+- Add "Download my reflections" as a readable text file.
+- Show quietly: "If this heaviness feels too much to carry, please reach out to someone you trust or a professional."
+- Make it an installable PWA that works offline, with a short "Add to Home Screen" guide for iPhone and Android.

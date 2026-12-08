@@ -1,0 +1,28 @@
+kind = "web"
+previewPath = "/"
+title = "Fitrah Realign"
+description = "A calm, mobile-first offline PWA called Fitrah Realign (by Realign with Rizwi) that helps busy Muslim women make room for khushu in about two minutes a day, featuring gentle sisterly reflections, a private on-device Heart Garden, editable replies, text export, privacy page, and Add to Home Screen guide."
+version = "1.0.0"
+id = "artifacts/fitrah-realign"
+router = "path"
+
+[[services]]
+name = "web"
+paths = [ "/" ]
+localPort = 21602
+
+[services.development]
+run = "pnpm --filter @workspace/fitrah-realign run dev"
+
+[services.production]
+build = [ "pnpm", "--filter", "@workspace/fitrah-realign", "run", "build" ]
+serve = "static"
+publicDir = "artifacts/fitrah-realign/dist/public"
+
+[[services.production.rewrites]]
+from = "/*"
+to = "/index.html"
+
+[services.env]
+PORT = "21602"
+BASE_PATH = "/"
