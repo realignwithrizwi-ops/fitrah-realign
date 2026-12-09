@@ -1,0 +1,28 @@
+kind = "web"
+previewPath = "/"
+title = "Fitrah Realign"
+description = "A private, calm reflection space for Muslim women in Ramadan using the 4R method (Recognise, Release, Realign, Rise) and the Heart Garden, with all personal reflections stored locally on the user's device."
+version = "1.0.0"
+id = "artifacts/fitrah-realign"
+router = "path"
+
+[[services]]
+name = "web"
+paths = [ "/" ]
+localPort = 21602
+
+[services.development]
+run = "pnpm --filter @workspace/fitrah-realign run dev"
+
+[services.production]
+build = [ "pnpm", "--filter", "@workspace/fitrah-realign", "run", "build" ]
+serve = "static"
+publicDir = "artifacts/fitrah-realign/dist/public"
+
+[[services.production.rewrites]]
+from = "/*"
+to = "/index.html"
+
+[services.env]
+PORT = "21602"
+BASE_PATH = "/"

@@ -1,0 +1,54 @@
+I am sharing the complete product foundation for Fitrah Realign. Read the entire document carefully before starting.
+
+Use it as the source of truth for the app's purpose, user journey, content, behaviour, privacy requirements and design direction.
+
+## What I want you to build now
+
+Start by establishing the app's technical foundation and reusable structure.
+
+1. Set up the project and its basic architecture.
+2. Create reusable screens for the complete journey:
+   - Home / Heart Garden
+   - Recognise
+   - Release
+   - Realign
+   - Rise
+   - Plant detail / reflection history
+3. Set up the content data structure so that all nine options can use the same reusable screens.
+4. Set up the local journey data structure and local persistence. Personal reflections must remain on the user's device.
+5. Implement the three plant stages and the journey-state behaviour described in the foundation.
+6. Establish the visual direction: calm, warm, minimal, private and reflective. Use plants and geometric patterns only. Do not introduce people or animals.
+7. Keep written content, Quran API data and personal journey records separate, as specified in the foundation.
+
+## Important instructions
+
+- Do not make product or content decisions that are not in the foundation.
+- Do not invent Islamic content, Quran references, hadith, interpretations or additional app features.
+- Do not add streaks, scores, counts, rankings, accounts or notifications.
+- Do not send personal reflection data to external services.
+- Do not expose API credentials in the frontend.
+- Do not integrate the Quran API with unconfirmed references or credentials. Prepare the integration structure, but leave the live connection until I confirm the details.
+- Do not add a Hadith API or Hadith feature at this stage.
+- Keep the app responsive and suitable for mobile use.
+- Follow the plant growth and return-visit behaviour exactly as described in the foundation.
+- Keep the written content data-driven rather than hardcoding it into individual screens.
+
+## Current scope
+
+For this stage, focus only on establishing the technical foundation and reusable app structure described above.
+
+Keep the architecture flexible so that content and implementation details can be added or refined later.
+
+Do not assume or introduce any additional requirements beyond the foundation document.
+
+## Working approach
+
+1. First, review the complete foundation document.
+2. Propose the technical architecture and implementation plan.
+3. Identify anything that needs clarification before making assumptions.
+4. Once the approach is clear, build the initial structure in manageable stages.
+5. After each stage, explain what has been implemented, how it works and what remains.
+
+The foundation document takes priority over assumptions or generic app conventions.
+
+Do not start by redesigning the concept or changing its user journey. Build according to the product decisions already documented.

@@ -1,0 +1,135 @@
+openapi: 3.1.0
+info:
+  # Do not change the title, if the title changes, the import paths will be broken
+  title: Api
+  version: 0.1.0
+  description: Fitrah Realign API specification (server-side Quran Foundation Content API proxy only; no personal reflection data is ever transmitted to the server)
+servers:
+  - url: /api
+    description: Base API path
+tags:
+  - name: health
+    description: Health operations
+  - name: quran
+    description: Server-side Quran Foundation Content API proxy
+paths:
+  /healthz:
+    get:
+      operationId: healthCheck
+      tags: [health]
+      summary: Health check
+      description: Returns server health status
+      responses:
+        "200":
+          description: Healthy
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HealthStatus"
+  /quran/status:
+    get:
+      operationId: getQuranApiStatus
+      tags: [quran]
+      summary: Get Quran Foundation Content API integration status
+      description: Returns whether live Quran Foundation Content API credentials and references are active, without exposing any secrets.
+      responses:
+        "200":
+          description: Integration status
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/QuranApiStatus"
+  /quran/{optionId}:
+    get:
+      operationId: getQuranReflection
+      tags: [quran]
+      summary: Get Quran reflection data for an option
+      description: Returns the confirmed Quran verse, translation, and tafsir for the given option via the Quran Foundation Content API, falling back to saved copy if unavailable, or a pending confirmation state before references and credentials are confirmed.
+      parameters:
+        - name: optionId
+          in: path
+          required: true
+          schema:
+            type: string
+          description: Stable option_id for one of the nine Fitrah Realign options
+      responses:
+        "200":
+          description: Quran reflection payload
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/QuranReflection"
+        "404":
+          description: Unknown option ID
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+components:
+  schemas:
+    HealthStatus:
+      type: object
+      properties:
+        status:
+          type: string
+      required:
+        - status
+    QuranApiStatus:
+      type: object
+      properties:
+        configured:
+          type: boolean
+        mode:
+          type: string
+          enum:
+            - pending_confirmation
+            - live
+            - fallback
+      required:
+        - configured
+        - mode
+    QuranReflection:
+      type: object
+      properties:
+        option_id:
+          type: string
+        status:
+          type: string
+          enum:
+            - pending_confirmation
+            - live
+            - fallback
+        reference:
+          type: ["string", "null"]
+        arabic_text:
+          type: ["string", "null"]
+        translation_text:
+          type: ["string", "null"]
+        translation_name:
+          type: ["string", "null"]
+        tafsir_text:
+          type: ["string", "null"]
+        tafsir_name:
+          type: ["string", "null"]
+        source_label:
+          type: ["string", "null"]
+        saved_text:
+          type: ["string", "null"]
+      required:
+        - option_id
+        - status
+        - reference
+        - arabic_text
+        - translation_text
+        - translation_name
+        - tafsir_text
+        - tafsir_name
+        - source_label
+        - saved_text
+    ErrorResponse:
+      type: object
+      properties:
+        error:
+          type: string
+      required:
+        - error
