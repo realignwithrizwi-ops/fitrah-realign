@@ -22,9 +22,11 @@ import type {
 
 import type {
   ErrorResponse,
+  GetRealignVerseParams,
   HealthStatus,
   QuranApiStatus,
-  QuranReflection
+  QuranReflection,
+  RealignVerse
 } from './api.schemas';
 
 import { customFetch } from '../custom-fetch';
@@ -270,6 +272,127 @@ export function useGetQuranApiStatus<TData = Awaited<ReturnType<typeof getQuranA
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
 
   const queryOptions = getGetQuranApiStatusQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getGetRealignVerseUrl = (params?: GetRealignVerseParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/realign/verse?${stringifiedParams}` : `/api/realign/verse`
+}
+
+/**
+ * Returns the verse for the given option from quran_references.json (404 when null), or for a direct reference in development-only mode (disabled in production and deployments).
+ * @summary Get Quran verse, translation, and optional recitation audio for Realign
+ */
+export const getRealignVerse = async (params?: GetRealignVerseParams, options?: Parameters<typeof customFetch>[1]): Promise<RealignVerse> => {
+
+  return customFetch<RealignVerse>(getGetRealignVerseUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetRealignVerseQueryKey = (params?: GetRealignVerseParams,) => {
+    return [
+    `/api/realign/verse`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getGetRealignVerseQueryOptions = <TData = Awaited<ReturnType<typeof getRealignVerse>>, TError = ErrorType<ErrorResponse>>(params?: GetRealignVerseParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getRealignVerse>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetRealignVerseQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getRealignVerse>>> = ({ signal }) => getRealignVerse(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getRealignVerse>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetRealignVerseQueryResult = NonNullable<Awaited<ReturnType<typeof getRealignVerse>>>
+export type GetRealignVerseQueryError = ErrorType<ErrorResponse>
+
+
+/**
+ * Returns the verse for the given option from quran_references.json (404 when null), or for a direct reference in development-only mode (disabled in production and deployments).
+ * @summary Get Quran verse, translation, and optional recitation audio for Realign
+ */
+export function useGetRealignVerse<TData = Awaited<ReturnType<typeof getRealignVerse>>, TError = ErrorType<ErrorResponse>>(
+ params: undefined |  GetRealignVerseParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getRealignVerse>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getRealignVerse>>,
+          TError,
+          Awaited<ReturnType<typeof getRealignVerse>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Returns the verse for the given option from quran_references.json (404 when null), or for a direct reference in development-only mode (disabled in production and deployments).
+ * @summary Get Quran verse, translation, and optional recitation audio for Realign
+ */
+export function useGetRealignVerse<TData = Awaited<ReturnType<typeof getRealignVerse>>, TError = ErrorType<ErrorResponse>>(
+ params?: GetRealignVerseParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getRealignVerse>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getRealignVerse>>,
+          TError,
+          Awaited<ReturnType<typeof getRealignVerse>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Returns the verse for the given option from quran_references.json (404 when null), or for a direct reference in development-only mode (disabled in production and deployments).
+ * @summary Get Quran verse, translation, and optional recitation audio for Realign
+ */
+export function useGetRealignVerse<TData = Awaited<ReturnType<typeof getRealignVerse>>, TError = ErrorType<ErrorResponse>>(
+ params?: GetRealignVerseParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getRealignVerse>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Returns the verse for the given option from quran_references.json (404 when null), or for a direct reference in development-only mode (disabled in production and deployments).
+ * @summary Get Quran verse, translation, and optional recitation audio for Realign
+ */
+export function useGetRealignVerse<TData = Awaited<ReturnType<typeof getRealignVerse>>, TError = ErrorType<ErrorResponse>>(
+ params?: GetRealignVerseParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getRealignVerse>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetRealignVerseQueryOptions(params,options)
 
   const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
 

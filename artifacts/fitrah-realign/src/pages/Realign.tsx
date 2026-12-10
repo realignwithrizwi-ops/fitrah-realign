@@ -1,10 +1,19 @@
-import { useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useLocation, useParams } from "wouter";
 import { AnimatePresence, motion } from "framer-motion";
-import { ChevronDown } from "lucide-react";
-import { useGetQuranReflection, getGetQuranReflectionQueryKey } from "@workspace/api-client-react";
+import { Pause, Play } from "lucide-react";
+import {
+  useGetRealignVerse,
+  getGetRealignVerseQueryKey,
+} from "@workspace/api-client-react";
 import { saveRealignStep } from "@/lib/journeyStore";
-import { MissingJourney, PrimaryButton, StepFrame, textareaCls, useJourney } from "@/components/Journey";
+import {
+  MissingJourney,
+  PrimaryButton,
+  StepFrame,
+  textareaCls,
+  useJourney,
+} from "@/components/Journey";
 import { Plant } from "@/components/Plant";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
@@ -14,92 +23,195 @@ export default function Realign() {
   const [, navigate] = useLocation();
   const { journey, option } = useJourney(journeyId);
   const optionId = option?.option_id ?? "";
-  const { data, isLoading, isError, refetch } = useGetQuranReflection(optionId, {
-    query: { enabled: !!optionId, queryKey: getGetQuranReflectionQueryKey(optionId) },
+
+  const devReference = useMemo(() => {
+    if (!import.meta.env.DEV) return null;
+    const params = new URLSearchParams(window.location.search);
+    const ref = params.get("reference")?.trim();
+    return ref && ref.length > 0 ? ref : null;
+  }, []);
+
+  const queryParams = useMemo(
+    () => (devReference ? { reference: devReference } : { option: optionId }),
+    [devReference, optionId],
+  );
+
+  const { data, isLoading } = useGetRealignVerse(queryParams, {
+    query: {
+      enabled: Boolean(devReference || optionId),
+      retry: false,
+      queryKey: getGetRealignVerseQueryKey(queryParams),
+    },
   });
+
   const [answer, setAnswer] = useState(journey?.water_answer ?? "");
-  const [tafsirOpen, setTafsirOpen] = useState(false);
   const [watering, setWatering] = useState(false);
+  const [isPlaying, setIsPlaying] = useState(false);
+  const audioRef = useRef<HTMLAudioElement | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (audioRef.current) {
+        audioRef.current.pause();
+        audioRef.current = null;
+      }
+    };
+  }, []);
+
+  useEffect(() => {
+    if (audioRef.current) {
+      audioRef.current.pause();
+      audioRef.current = null;
+    }
+    setIsPlaying(false);
+  }, [data?.audio_url]);
 
   if (!journey || !option) return <MissingJourney />;
-  if (journey.plant_stage === 3) { navigate(`/plant/${journeyId}`); return null; }
+  if (journey.plant_stage === 3) {
+    navigate(`/plant/${journeyId}`);
+    return null;
+  }
 
-  const showVerse = data && (data.status === "live" || data.status === "fallback");
+  const togglePlay = async () => {
+    if (!data?.audio_url) return;
+    if (!audioRef.current) {
+      const audio = new Audio(data.audio_url);
+      audio.onended = () => setIsPlaying(false);
+      audio.onerror = () => setIsPlaying(false);
+      audioRef.current = audio;
+    }
+    if (isPlaying) {
+      audioRef.current.pause();
+      setIsPlaying(false);
+    } else {
+      try {
+        await audioRef.current.play();
+        setIsPlaying(true);
+      } catch {
+        setIsPlaying(false);
+      }
+    }
+  };
 
   const submit = () => {
-    saveRealignStep(journeyId, answer, showVerse ? data.reference : null);
+    if (audioRef.current) {
+      audioRef.current.pause();
+      setIsPlaying(false);
+    }
+    saveRealignStep(journeyId, answer, data?.reference ?? null);
     setWatering(true);
     setTimeout(() => navigate(`/journey/${journeyId}/rise`), 2600);
   };
 
   return (
     <StepFrame step="Realign" option={option}>
-      <h1 className="mt-2 font-display text-4xl sm:text-5xl font-light">Sit with this for a moment</h1>
+      <h1 className="mt-2 font-display text-4xl sm:text-5xl font-light">
+        Sit with this for a moment
+      </h1>
 
-      <div className="mt-8 rounded-3xl border border-card-border bg-card/85 p-6 sm:p-8 girih" data-testid="card-quran">
-        {isLoading && (
+      {isLoading && (
+        <div
+          className="mt-8 rounded-3xl border border-card-border bg-card/85 p-6 sm:p-8 girih"
+          data-testid="card-quran-loading"
+        >
           <div className="space-y-3">
             <Skeleton className="h-8 w-3/4 ml-auto" />
             <Skeleton className="h-4 w-full" />
             <Skeleton className="h-4 w-2/3" />
           </div>
-        )}
-        {isError && (
-          <div className="text-center py-4">
-            <p className="text-muted-foreground">The reflection couldn't load just now.</p>
-            <button onClick={() => refetch()} className="mt-3 text-sm underline underline-offset-4" data-testid="button-retry-quran">Try again</button>
-          </div>
-        )}
-        {data?.status === "pending_confirmation" && (
-          <div className="text-center py-6" data-testid="panel-quran-pending">
-            <svg viewBox="0 0 40 40" className="mx-auto h-10 w-10 text-accent-foreground/60"><path d="M20 3 24 16 37 20 24 24 20 37 16 24 3 20 16 16Z" fill="none" stroke="currentColor" /></svg>
-            <p className="mt-4 font-display text-xl">A space kept for the Quran</p>
-            <p className="mt-2 text-muted-foreground leading-relaxed max-w-md mx-auto">
-              The confirmed Quran reflection, translation, and tafsir for this theme will appear here once confirmed.
-            </p>
-          </div>
-        )}
-        {showVerse && (
-          <div>
-            {data.arabic_text && (
-              <p translate="no" dir="rtl" lang="ar" className="arabic text-2xl sm:text-3xl text-right" data-testid="text-arabic">
-                {data.arabic_text}
-              </p>
-            )}
-            {data.translation_text && <p className="mt-5 font-display text-lg leading-relaxed" data-testid="text-translation">{data.translation_text}</p>}
-            <div className="mt-4 text-sm text-muted-foreground space-y-0.5">
-              {data.reference && <p data-testid="text-reference">{data.reference}</p>}
-              {data.translation_name && <p>{data.translation_name}</p>}
-              {data.source_label && <p className="text-xs">{data.source_label}</p>}
-            </div>
-            {data.tafsir_text && (
-              <div className="mt-5 border-t border-border pt-4">
-                <button onClick={() => setTafsirOpen((o) => !o)} className="flex items-center gap-2 text-sm font-medium" data-testid="button-toggle-tafsir">
-                  Tafsir{data.tafsir_name ? ` · ${data.tafsir_name}` : ""}
-                  <ChevronDown className={cn("h-4 w-4 transition-transform duration-300", tafsirOpen && "rotate-180")} />
-                </button>
-                <AnimatePresence>
-                  {tafsirOpen && (
-                    <motion.p initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: "auto" }} exit={{ opacity: 0, height: 0 }} className="overflow-hidden mt-3 text-sm leading-relaxed text-foreground/80 whitespace-pre-line" data-testid="text-tafsir">
-                      {data.tafsir_text}
-                    </motion.p>
-                  )}
-                </AnimatePresence>
-              </div>
-            )}
-          </div>
-        )}
-      </div>
+        </div>
+      )}
 
-      <p className="mt-10 font-display text-2xl leading-snug" data-testid="text-realign-prompt">{option.realign_prompt}</p>
-      <textarea rows={4} value={answer} onChange={(e) => setAnswer(e.target.value)} placeholder="Whatever comes..." className={cn(textareaCls, "mt-4")} data-testid="input-water-answer" />
+      {!isLoading && data && (
+        <div
+          className="mt-8 rounded-3xl border border-card-border bg-card/85 p-6 sm:p-8 girih"
+          data-testid="card-quran"
+        >
+          {data.arabic && (
+            <p
+              translate="no"
+              dir="rtl"
+              lang="ar"
+              className="arabic text-2xl sm:text-3xl text-right"
+              data-testid="text-arabic"
+            >
+              {data.arabic}
+            </p>
+          )}
+          {data.translation_text && (
+            <p
+              className="mt-5 font-display text-lg leading-relaxed"
+              data-testid="text-translation"
+            >
+              {data.translation_text}
+            </p>
+          )}
+          <div className="mt-4 flex flex-wrap items-center justify-between gap-4">
+            <div className="text-sm text-muted-foreground space-y-0.5">
+              {data.reference && (
+                <p data-testid="text-reference">Quran {data.reference}</p>
+              )}
+              {data.translation_name && (
+                <p data-testid="text-translation-name">
+                  {data.translation_name}
+                </p>
+              )}
+            </div>
+            {data.audio_url && (
+              <button
+                type="button"
+                onClick={togglePlay}
+                data-testid="button-play-recitation"
+                className="inline-flex items-center gap-2 rounded-full border border-border bg-background/80 px-4 py-2 text-sm text-foreground transition hover:bg-background"
+              >
+                {isPlaying ? (
+                  <>
+                    <Pause className="h-4 w-4" />
+                    Pause recitation
+                  </>
+                ) : (
+                  <>
+                    <Play className="h-4 w-4" />
+                    Play recitation
+                  </>
+                )}
+              </button>
+            )}
+          </div>
+        </div>
+      )}
+
+      <p
+        className="mt-10 font-display text-2xl leading-snug"
+        data-testid="text-realign-prompt"
+      >
+        {option.realign_prompt}
+      </p>
+      <textarea
+        rows={4}
+        value={answer}
+        onChange={(e) => setAnswer(e.target.value)}
+        placeholder="Whatever comes..."
+        className={cn(textareaCls, "mt-4")}
+        data-testid="input-water-answer"
+      />
       <div className="mt-8">
-        <PrimaryButton testId="button-water" onClick={submit} disabled={watering}>Water my bud</PrimaryButton>
+        <PrimaryButton
+          testId="button-water"
+          onClick={submit}
+          disabled={watering}
+        >
+          Water my bud
+        </PrimaryButton>
       </div>
 
       <AnimatePresence>
         {watering && (
-          <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="fixed inset-0 z-40 flex flex-col items-center justify-center bg-background/90 backdrop-blur-sm">
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            className="fixed inset-0 z-40 flex flex-col items-center justify-center bg-background/90 backdrop-blur-sm"
+          >
             <div className="relative">
               {[0, 1, 2, 3, 4].map((i) => (
                 <motion.span
@@ -111,14 +223,33 @@ export default function Realign() {
                   transition={{ duration: 1.1, delay: i * 0.18, repeat: 1 }}
                 />
               ))}
-              <motion.div initial={{ scale: 0.9 }} animate={{ scale: 1 }} transition={{ duration: 2 }}>
+              <motion.div
+                initial={{ scale: 0.9 }}
+                animate={{ scale: 1 }}
+                transition={{ duration: 2 }}
+              >
                 <Plant id={journeyId} stage={1} size={150} sway={false} />
               </motion.div>
-              <motion.div className="absolute inset-0" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 1.3, duration: 0.9 }}>
-                <div className="bg-background"><Plant id={journeyId} stage={2} size={150} sway={false} animateKey="open" /></div>
+              <motion.div
+                className="absolute inset-0"
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                transition={{ delay: 1.3, duration: 0.9 }}
+              >
+                <div className="bg-background">
+                  <Plant
+                    id={journeyId}
+                    stage={2}
+                    size={150}
+                    sway={false}
+                    animateKey="open"
+                  />
+                </div>
               </motion.div>
             </div>
-            <p className="mt-6 font-display text-xl italic">Your bud is opening</p>
+            <p className="mt-6 font-display text-xl italic">
+              Your bud is opening
+            </p>
           </motion.div>
         )}
       </AnimatePresence>

@@ -53,7 +53,23 @@ export interface QuranReflection {
   saved_text: string | null;
 }
 
+export interface RealignVerse {
+  reference: string;
+  arabic: string;
+  translation_name: string;
+  translation_text: string;
+  /** @nullable */
+  audio_url: string | null;
+}
+
 export interface ErrorResponse {
   error: string;
 }
+
+export type GetRealignVerseParams = {
+  /** Stable option_id for one of the nine Fitrah Realign options */
+  option?: string;
+  /** Development-only direct verse reference (e.g. 2:186), disabled in production and deployments */
+  reference?: string;
+};
 

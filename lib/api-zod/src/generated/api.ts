@@ -28,6 +28,24 @@ export const GetQuranApiStatusResponse = zod.object({
 
 
 /**
+ * Returns the verse for the given option from quran_references.json (404 when null), or for a direct reference in development-only mode (disabled in production and deployments).
+ * @summary Get Quran verse, translation, and optional recitation audio for Realign
+ */
+export const GetRealignVerseQueryParams = zod.object({
+  "option": zod.coerce.string().optional().describe('Stable option_id for one of the nine Fitrah Realign options'),
+  "reference": zod.coerce.string().optional().describe('Development-only direct verse reference (e.g. 2:186), disabled in production and deployments')
+})
+
+export const GetRealignVerseResponse = zod.object({
+  "reference": zod.string(),
+  "arabic": zod.string(),
+  "translation_name": zod.string(),
+  "translation_text": zod.string(),
+  "audio_url": zod.string().nullable()
+})
+
+
+/**
  * Returns the confirmed Quran verse, translation, and tafsir for the given option via the Quran Foundation Content API, falling back to saved copy if unavailable, or a pending confirmation state before references and credentials are confirmed.
  * @summary Get Quran reflection data for an option
  */

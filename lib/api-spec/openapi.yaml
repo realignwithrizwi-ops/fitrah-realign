@@ -39,6 +39,38 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/QuranApiStatus"
+  /realign/verse:
+    get:
+      operationId: getRealignVerse
+      tags: [quran]
+      summary: Get Quran verse, translation, and optional recitation audio for Realign
+      description: Returns the verse for the given option from quran_references.json (404 when null), or for a direct reference in development-only mode (disabled in production and deployments).
+      parameters:
+        - name: option
+          in: query
+          required: false
+          schema:
+            type: string
+          description: Stable option_id for one of the nine Fitrah Realign options
+        - name: reference
+          in: query
+          required: false
+          schema:
+            type: string
+          description: Development-only direct verse reference (e.g. 2:186), disabled in production and deployments
+      responses:
+        "200":
+          description: Verse payload
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RealignVerse"
+        "404":
+          description: No reference configured for this option or reference unavailable
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
   /quran/{optionId}:
     get:
       operationId: getQuranReflection
@@ -126,6 +158,25 @@ components:
         - tafsir_name
         - source_label
         - saved_text
+    RealignVerse:
+      type: object
+      properties:
+        reference:
+          type: string
+        arabic:
+          type: string
+        translation_name:
+          type: string
+        translation_text:
+          type: string
+        audio_url:
+          type: ["string", "null"]
+      required:
+        - reference
+        - arabic
+        - translation_name
+        - translation_text
+        - audio_url
     ErrorResponse:
       type: object
       properties:

@@ -3,13 +3,17 @@ import {
   QURAN_OPTION_CONFIGS,
   type QuranOptionConfig,
 } from "../data/quranConfig";
+import quranReferences from "../data/quran_references.json";
+import quranFallbacks from "../data/quran_fallbacks.json";
+
+export const QURAN_GLOBAL_CONFIG = {
+  translation_id: 85,
+  translation_name: "M.A.S. Abdel Haleem",
+  reciter_id: 7,
+} as const;
 
 const REQUIRED_SCOPES =
-  "content.quran.read content.translations.read content.tafsirs.read";
-
-// Production Quran Foundation Content API endpoints only (never api.quran.com, never mixed with pre-live)
-const DEFAULT_OAUTH_URL = "https://oauth2.quran.foundation/oauth2/token";
-const DEFAULT_API_BASE_URL = "https://apis.quran.foundation/content/api/v4";
+  "content.quran.read content.translations.read content.audio.read";
 
 // Renew cached token proactively before 3600s expiry (120s safety margin)
 const TOKEN_RENEWAL_BUFFER_MS = 120 * 1000;
@@ -21,12 +25,21 @@ interface CachedToken {
 }
 
 let cachedToken: CachedToken | null = null;
+let hasLoggedAudioStructure = false;
 
 export class QuranScopeError extends Error {
   constructor(message: string) {
     super(message);
     this.name = "QuranScopeError";
   }
+}
+
+export interface RealignVersePayload {
+  reference: string;
+  arabic: string;
+  translation_name: string;
+  translation_text: string;
+  audio_url: string | null;
 }
 
 export interface QuranReflectionPayload {
@@ -42,26 +55,46 @@ export interface QuranReflectionPayload {
   saved_text: string | null;
 }
 
+interface FallbackEntry {
+  arabic: string;
+  translation_name: string;
+  translation_text: string;
+}
+
+function trimTrailingSlash(url: string): string {
+  return url.replace(/\/+$/, "");
+}
+
 function getCredentials(): {
   clientId: string;
   clientSecret: string;
-  oauthUrl: string;
+  oauthBaseUrl: string;
   apiBaseUrl: string;
+  audioBaseUrl: string;
 } | null {
-  const clientId = process.env["QURAN_FOUNDATION_CLIENT_ID"]?.trim();
-  const clientSecret = process.env["QURAN_FOUNDATION_CLIENT_SECRET"]?.trim();
-  if (!clientId || !clientSecret) {
+  const clientId = process.env["QF_CLIENT_ID"]?.trim();
+  const clientSecret = process.env["QF_CLIENT_SECRET"]?.trim();
+  const oauthBaseUrl = process.env["QF_OAUTH_URL"]?.trim();
+  const apiBaseUrl = process.env["QF_API_URL"]?.trim();
+  const audioBaseUrl = process.env["QF_AUDIO_BASE"]?.trim() ?? "";
+
+  if (!clientId || !clientSecret || !oauthBaseUrl || !apiBaseUrl) {
     return null;
   }
+
   return {
     clientId,
     clientSecret,
-    oauthUrl:
-      process.env["QURAN_FOUNDATION_OAUTH_URL"]?.trim() || DEFAULT_OAUTH_URL,
-    apiBaseUrl:
-      process.env["QURAN_FOUNDATION_API_BASE_URL"]?.trim() ||
-      DEFAULT_API_BASE_URL,
+    oauthBaseUrl: trimTrailingSlash(oauthBaseUrl),
+    apiBaseUrl: trimTrailingSlash(apiBaseUrl),
+    audioBaseUrl,
   };
+}
+
+export function getReferenceForOption(optionId: string): string | null {
+  const map = quranReferences as Record<string, string | null>;
+  const ref = map[optionId];
+  return typeof ref === "string" && ref.trim().length > 0 ? ref.trim() : null;
 }
 
 export function getQuranIntegrationStatus(): {
@@ -69,12 +102,13 @@ export function getQuranIntegrationStatus(): {
   mode: "pending_confirmation" | "live" | "fallback";
 } {
   const hasCredentials = getCredentials() !== null;
-  const hasConfirmedOption = Object.values(QURAN_OPTION_CONFIGS).some(
-    (entry) => entry.confirmed && entry.reference !== null,
+  const map = quranReferences as Record<string, string | null>;
+  const hasConfirmedOption = Object.values(map).some(
+    (ref) => typeof ref === "string" && ref.trim().length > 0,
   );
 
   if (!hasConfirmedOption) {
-    return { configured: false, mode: "pending_confirmation" };
+    return { configured: hasCredentials, mode: "pending_confirmation" };
   }
   if (hasCredentials) {
     return { configured: true, mode: "live" };
@@ -83,7 +117,7 @@ export function getQuranIntegrationStatus(): {
 }
 
 /**
- * Cleans HTML tags (including footnote superscripts) from Quran translation/tafsir text.
+ * Cleans HTML tags (including footnote superscripts) from Quran translation text.
  */
 export function cleanHtmlTags(raw: string): string {
   return raw
@@ -95,6 +129,17 @@ export function cleanHtmlTags(raw: string): string {
     .replace(/&#39;/gi, "'")
     .replace(/\s+/g, " ")
     .trim();
+}
+
+function buildAudioUrl(audioBase: string, rawPath: string | null | undefined): string | null {
+  if (!rawPath || typeof rawPath !== "string") return null;
+  const trimmed = rawPath.trim();
+  if (!trimmed) return null;
+  if (/^https?:\/\//i.test(trimmed)) return trimmed;
+  if (!audioBase) return null;
+  const base = trimTrailingSlash(audioBase);
+  const path = trimmed.replace(/^\/+/, "");
+  return `${base}/${path}`;
 }
 
 async function getAccessToken(forceRefresh = false): Promise<string> {
@@ -121,7 +166,11 @@ async function getAccessToken(forceRefresh = false): Promise<string> {
     scope: REQUIRED_SCOPES,
   });
 
-  const response = await fetch(creds.oauthUrl, {
+  const tokenUrl = creds.oauthBaseUrl.endsWith("/oauth2/token")
+    ? creds.oauthBaseUrl
+    : `${creds.oauthBaseUrl}/oauth2/token`;
+
+  const response = await fetch(tokenUrl, {
     method: "POST",
     headers: {
       Authorization: `Basic ${basicAuth}`,
@@ -168,7 +217,7 @@ async function getAccessToken(forceRefresh = false): Promise<string> {
  * Calls the Quran Foundation Content API with cached OAuth token.
  * - On 401: clears token, requests a fresh token, and retries ONCE.
  * - On 403: stops immediately and reports the scope problem.
- * - Never logs tokens.
+ * - Never logs tokens, secrets, or request headers.
  */
 async function fetchQuranApiJson<T>(path: string): Promise<T> {
   const creds = getCredentials();
@@ -176,7 +225,10 @@ async function fetchQuranApiJson<T>(path: string): Promise<T> {
     throw new Error("Quran Foundation API credentials are not configured.");
   }
 
-  const url = `${creds.apiBaseUrl}${path}`;
+  const apiRoot = creds.apiBaseUrl.endsWith("/content/api/v4")
+    ? creds.apiBaseUrl
+    : `${creds.apiBaseUrl}/content/api/v4`;
+  const url = `${apiRoot}${path}`;
 
   const doRequest = async (token: string) =>
     fetch(url, {
@@ -192,8 +244,7 @@ async function fetchQuranApiJson<T>(path: string): Promise<T> {
 
   if (res.status === 401) {
     logger.info(
-      { path },
-      "Quran Foundation API returned 401; refreshing token and retrying once",
+      "Quran Foundation API returned 401; clearing token and retrying once",
     );
     cachedToken = null;
     token = await getAccessToken(true);
@@ -202,7 +253,7 @@ async function fetchQuranApiJson<T>(path: string): Promise<T> {
 
   if (res.status === 403) {
     logger.error(
-      { path, requiredScopes: REQUIRED_SCOPES },
+      { requiredScopes: REQUIRED_SCOPES },
       "Quran Foundation API returned 403: insufficient scopes or permission problem",
     );
     throw new QuranScopeError(
@@ -211,13 +262,94 @@ async function fetchQuranApiJson<T>(path: string): Promise<T> {
   }
 
   if (!res.ok) {
-    throw new Error(`Quran Foundation API error (${res.status}) for ${path}`);
+    throw new Error(`Quran Foundation API error (${res.status})`);
   }
 
   return (await res.json()) as T;
 }
 
-function buildFallbackPayload(
+function getFallbackForReference(reference: string): RealignVersePayload | null {
+  const fallbacks = quranFallbacks as Record<string, FallbackEntry | undefined>;
+  const entry = fallbacks[reference];
+  if (!entry) return null;
+  return {
+    reference,
+    arabic: entry.arabic,
+    translation_name: entry.translation_name || QURAN_GLOBAL_CONFIG.translation_name,
+    translation_text: cleanHtmlTags(entry.translation_text),
+    audio_url: null,
+  };
+}
+
+/**
+ * Fetches a verse (Arabic text_uthmani, translation 85, reciter 7 audio) for the Realign step.
+ * Falls back to local quran_fallbacks.json (with audio_url: null) if the API fails.
+ */
+export async function getRealignVerseByReference(
+  reference: string,
+): Promise<RealignVersePayload | null> {
+  const creds = getCredentials();
+  if (!creds) {
+    return getFallbackForReference(reference);
+  }
+
+  try {
+    const encodedRef = encodeURIComponent(reference);
+    const params = new URLSearchParams({
+      translations: String(QURAN_GLOBAL_CONFIG.translation_id),
+      fields: "text_uthmani",
+      audio: String(QURAN_GLOBAL_CONFIG.reciter_id),
+    });
+
+    const verseResponse = await fetchQuranApiJson<{
+      verse?: {
+        verse_key?: string;
+        text_uthmani?: string;
+        translations?: Array<{ text?: string; resource_name?: string }>;
+        audio?: { url?: string; segments?: unknown };
+      };
+    }>(`/verses/by_key/${encodedRef}?${params.toString()}`);
+
+    const verse = verseResponse.verse;
+    if (!verse) {
+      return getFallbackForReference(reference);
+    }
+
+    if (!hasLoggedAudioStructure) {
+      hasLoggedAudioStructure = true;
+      logger.info({ audio: verse.audio }, "Quran Foundation verse audio structure");
+    }
+
+    const arabic = verse.text_uthmani ?? "";
+    const rawTranslation = verse.translations?.[0]?.text ?? "";
+    const translationText = cleanHtmlTags(rawTranslation);
+
+    if (!arabic && !translationText) {
+      return getFallbackForReference(reference);
+    }
+
+    const audioUrl = buildAudioUrl(creds.audioBaseUrl, verse.audio?.url);
+
+    return {
+      reference: verse.verse_key || reference,
+      arabic,
+      translation_name: QURAN_GLOBAL_CONFIG.translation_name,
+      translation_text: translationText,
+      audio_url: audioUrl,
+    };
+  } catch (err) {
+    logger.warn(
+      {
+        reference,
+        err: err instanceof Error ? err.message : "unknown",
+      },
+      "Quran Foundation Content API unavailable; checking local fallback",
+    );
+    return getFallbackForReference(reference);
+  }
+}
+
+function buildLegacyFallbackPayload(
   config: QuranOptionConfig,
 ): QuranReflectionPayload {
   return {
@@ -227,8 +359,8 @@ function buildFallbackPayload(
     arabic_text: config.saved_arabic_text,
     translation_text: config.saved_text,
     translation_name: config.translation_name,
-    tafsir_text: config.saved_tafsir,
-    tafsir_name: config.tafsir_name,
+    tafsir_text: null,
+    tafsir_name: null,
     source_label: config.reference
       ? `Quran ${config.reference}${config.translation_name ? ` — ${config.translation_name}` : ""}`
       : null,
@@ -244,8 +376,8 @@ export async function getQuranReflectionForOption(
     return null;
   }
 
-  // Until Rizwi confirms the exact Quran reference for this option, never invent or fetch unconfirmed text.
-  if (!config.confirmed || !config.reference) {
+  const ref = getReferenceForOption(optionId);
+  if (!ref) {
     return {
       option_id: config.option_id,
       status: "pending_confirmation",
@@ -260,82 +392,21 @@ export async function getQuranReflectionForOption(
     };
   }
 
-  // If credentials are not yet configured, return the saved fallback copy.
-  if (!getCredentials()) {
-    return buildFallbackPayload(config);
+  const verse = await getRealignVerseByReference(ref);
+  if (!verse) {
+    return buildLegacyFallbackPayload(config);
   }
 
-  try {
-    const encodedRef = encodeURIComponent(config.reference);
-    const params = new URLSearchParams({
-      fields: "text_uthmani",
-    });
-    if (config.translation_id !== null) {
-      params.set("translations", String(config.translation_id));
-    }
-
-    const verseResponse = await fetchQuranApiJson<{
-      verse?: {
-        text_uthmani?: string;
-        translations?: Array<{ text?: string; resource_name?: string }>;
-      };
-    }>(`/verses/by_key/${encodedRef}?${params.toString()}`);
-
-    const arabicText =
-      verseResponse.verse?.text_uthmani ?? config.saved_arabic_text;
-    const rawTranslation = verseResponse.verse?.translations?.[0]?.text ?? null;
-    const translationText = rawTranslation
-      ? cleanHtmlTags(rawTranslation)
-      : config.saved_text;
-    const translationName =
-      verseResponse.verse?.translations?.[0]?.resource_name ??
-      config.translation_name;
-
-    let tafsirText: string | null = config.saved_tafsir;
-    let tafsirName: string | null = config.tafsir_name;
-
-    if (config.tafsir_id !== null) {
-      try {
-        const tafsirResponse = await fetchQuranApiJson<{
-          tafsir?: { text?: string; resource_name?: string };
-        }>(`/tafsirs/${config.tafsir_id}/by_ayah/${encodedRef}`);
-        if (tafsirResponse.tafsir?.text) {
-          tafsirText = cleanHtmlTags(tafsirResponse.tafsir.text);
-        }
-        if (tafsirResponse.tafsir?.resource_name) {
-          tafsirName = tafsirResponse.tafsir.resource_name;
-        }
-      } catch (tafsirErr) {
-        if (tafsirErr instanceof QuranScopeError) {
-          throw tafsirErr;
-        }
-        logger.warn(
-          { optionId, err: tafsirErr instanceof Error ? tafsirErr.message : "unknown" },
-          "Tafsir fetch unavailable; continuing without live tafsir",
-        );
-      }
-    }
-
-    return {
-      option_id: config.option_id,
-      status: "live",
-      reference: config.reference,
-      arabic_text: arabicText,
-      translation_text: translationText,
-      translation_name: translationName,
-      tafsir_text: tafsirText,
-      tafsir_name: tafsirName,
-      source_label: `Quran ${config.reference}${translationName ? ` — ${translationName}` : ""}`,
-      saved_text: config.saved_text,
-    };
-  } catch (err) {
-    logger.warn(
-      {
-        optionId,
-        err: err instanceof Error ? err.message : "unknown",
-      },
-      "Quran Foundation Content API unavailable; serving saved fallback copy",
-    );
-    return buildFallbackPayload(config);
-  }
+  return {
+    option_id: config.option_id,
+    status: verse.audio_url ? "live" : "fallback",
+    reference: verse.reference,
+    arabic_text: verse.arabic,
+    translation_text: verse.translation_text,
+    translation_name: verse.translation_name,
+    tafsir_text: null,
+    tafsir_name: null,
+    source_label: `Quran ${verse.reference} — ${verse.translation_name}`,
+    saved_text: verse.translation_text,
+  };
 }

@@ -7,8 +7,10 @@
  */
 
 export * from './errorResponse';
+export * from './getRealignVerseParams';
 export * from './healthStatus';
 export * from './quranApiStatus';
 export * from './quranApiStatusMode';
 export * from './quranReflection';
 export * from './quranReflectionStatus';
+export * from './realignVerse';
