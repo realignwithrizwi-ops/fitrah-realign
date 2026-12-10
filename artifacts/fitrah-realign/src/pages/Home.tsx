@@ -1,11 +1,10 @@
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useLocation } from "wouter";
 import { motion } from "framer-motion";
 import {
   createJourney,
   deleteAllJourneyData,
   getNextFeltDifferentJourney,
-  getResumeRoute,
   isReturningVisitor,
   loadJourneys,
   markFeltDifferentShownThisVisit,
@@ -20,6 +19,8 @@ import {
   mapJourneysToGardenPlants,
   type GardenPlantItem,
 } from "@/components/GardenScene";
+import { PlantSheet } from "@/components/PlantSheet";
+import { HIGHLIGHT_JOURNEY_SESSION_KEY } from "@/pages/Rise";
 import { textareaCls } from "@/components/Journey";
 import {
   AlertDialog,
@@ -114,6 +115,26 @@ const PREVIEW_STAGE_PLANTS: GardenPlantItem[] = [
   },
 ];
 
+const DEV_SAMPLE_SHEET_JOURNEY: JourneyRecord = {
+  journey_id: "preview-stage-3-grown",
+  option_id: "suhoor-iftar-prep",
+  feeling_id: "exhausted",
+  feeling_note: "My feet ache before Maghrib even arrives.",
+  thought_id: "t1",
+  question_answer: "That every meal has to be freshly made from scratch.",
+  quran_reference: "16:97",
+  water_answer: "Feeding my family with care is also a quiet act of worship.",
+  current_shift_id: "s1",
+  shift_history: [],
+  status: "tried",
+  plant_stage: 3,
+  created_at: new Date().toISOString(),
+  updated_at: new Date().toISOString(),
+  tried_at: new Date().toISOString(),
+  felt_different_answer: null,
+  felt_different_skipped: false,
+};
+
 export default function Home() {
   const [, navigate] = useLocation();
   const [journeys, setJourneys] = useState(() => loadJourneys());
@@ -125,20 +146,77 @@ export default function Home() {
   });
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [focused, setFocused] = useState(false);
+  const [selectedJourneyId, setSelectedJourneyId] = useState<string | null>(
+    () => {
+      if (typeof window === "undefined") return null;
+      const params = new URLSearchParams(window.location.search);
+      if (import.meta.env.DEV && params.get("preview") === "sheet") {
+        return DEV_SAMPLE_SHEET_JOURNEY.journey_id;
+      }
+      return params.get("open");
+    },
+  );
+  const [highlightedId, setHighlightedId] = useState<string | null>(() => {
+    if (typeof window === "undefined") return null;
+    try {
+      const id = window.sessionStorage.getItem(HIGHLIGHT_JOURNEY_SESSION_KEY);
+      if (id) {
+        window.sessionStorage.removeItem(HIGHLIGHT_JOURNEY_SESSION_KEY);
+        return id;
+      }
+    } catch {
+      // ignore
+    }
+    return null;
+  });
   const optionsRef = useRef<HTMLDivElement>(null);
   const options = getPublishedOptions();
 
   const isStagePreview = useMemo(() => {
     if (!import.meta.env.DEV) return false;
-    return (
-      new URLSearchParams(window.location.search).get("preview") === "stages"
-    );
+    const p = new URLSearchParams(window.location.search).get("preview");
+    return p === "stages" || p === "sheet";
   }, []);
 
+  // Scroll smoothly to the garden when a newly planted flower is highlighted
+  useEffect(() => {
+    if (!highlightedId) return;
+    const raf = requestAnimationFrame(() => {
+      document
+        .getElementById("my-garden")
+        ?.scrollIntoView({ behavior: "smooth", block: "center" });
+    });
+    const timer = setTimeout(() => setHighlightedId(null), 5000);
+    return () => {
+      cancelAnimationFrame(raf);
+      clearTimeout(timer);
+    };
+  }, [highlightedId]);
+
   const gardenPlants = useMemo(() => {
-    if (isStagePreview) return PREVIEW_STAGE_PLANTS;
-    return mapJourneysToGardenPlants(journeys, navigate, getResumeRoute);
-  }, [isStagePreview, journeys, navigate]);
+    if (isStagePreview) {
+      return PREVIEW_STAGE_PLANTS.map((p) => ({
+        ...p,
+        onSelect: () => setSelectedJourneyId(DEV_SAMPLE_SHEET_JOURNEY.journey_id),
+      }));
+    }
+    return mapJourneysToGardenPlants(journeys, (j) =>
+      setSelectedJourneyId(j.journey_id),
+    );
+  }, [isStagePreview, journeys]);
+
+  const selectedJourney = useMemo(() => {
+    if (!selectedJourneyId) return null;
+    const match = journeys.find((j) => j.journey_id === selectedJourneyId);
+    if (match) return match;
+    if (
+      import.meta.env.DEV &&
+      selectedJourneyId === DEV_SAMPLE_SHEET_JOURNEY.journey_id
+    ) {
+      return DEV_SAMPLE_SHEET_JOURNEY;
+    }
+    return null;
+  }, [selectedJourneyId, journeys]);
 
   const scrollToOptions = () => {
     setFocused(true);
@@ -149,6 +227,7 @@ export default function Home() {
     <div className="-mt-[60px]">
       <GardenScene
         plants={gardenPlants}
+        highlightedId={highlightedId}
         eyebrow={
           returning || isStagePreview ? (
             <motion.p
@@ -267,6 +346,12 @@ export default function Home() {
           </button>
         </div>
       </section>
+
+      <PlantSheet
+        journey={selectedJourney}
+        onClose={() => setSelectedJourneyId(null)}
+        onUpdated={() => setJourneys(loadJourneys())}
+      />
 
       <AlertDialog open={confirmOpen} onOpenChange={setConfirmOpen}>
         <AlertDialogContent className="rounded-3xl border border-card-border theme-card text-card-foreground">

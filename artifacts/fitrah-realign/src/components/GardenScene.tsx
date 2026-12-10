@@ -236,6 +236,7 @@ export function GardenScene({
   subheading,
   action,
   period: forcedTheme,
+  highlightedId,
 }: {
   plants: GardenPlantItem[];
   eyebrow?: React.ReactNode;
@@ -243,6 +244,7 @@ export function GardenScene({
   subheading?: React.ReactNode;
   action?: React.ReactNode;
   period?: TimeTheme;
+  highlightedId?: string | null;
 }) {
   const uid = useId().replace(/:/g, "");
   const prefersReduced = Boolean(useReducedMotion());
@@ -628,23 +630,52 @@ export function GardenScene({
                         : 7 + ((seed >>> 8) % 6);
                   const xNudge = (((seed >>> 12) % 11) - 5) * 1.4;
                   const zIndex = depthLayer === 0 ? 10 : depthLayer === 1 ? 20 : 30;
+                  const isHighlighted = highlightedId === item.id;
 
                   return (
                     <motion.button
                       key={item.id}
                       type="button"
                       onClick={item.onSelect}
-                      whileHover={prefersReduced ? undefined : { scale: 1.07, y: -4 }}
+                      initial={
+                        isHighlighted && !prefersReduced
+                          ? { opacity: 0.55, scale: 0.86, x: xNudge, y: yOffset - 12 }
+                          : { x: xNudge, y: yOffset }
+                      }
+                      animate={{ opacity: 1, scale: 1, x: xNudge, y: yOffset }}
+                      whileHover={prefersReduced ? undefined : { scale: 1.07, y: yOffset - 4 }}
                       whileTap={prefersReduced ? undefined : { scale: 0.96 }}
-                      transition={{ duration: 0.35, ease: "easeOut" }}
+                      transition={
+                        isHighlighted && !prefersReduced
+                          ? { duration: 1.1, ease: [0.22, 1, 0.36, 1] }
+                          : { duration: 0.35, ease: "easeOut" }
+                      }
                       style={{
-                        transform: `translate(${xNudge}px, ${yOffset}px)`,
-                        zIndex,
+                        zIndex: isHighlighted ? 40 : zIndex,
                       }}
                       data-testid={`button-plant-${item.id}`}
+                      data-highlighted={isHighlighted ? "true" : undefined}
                       aria-label={item.title}
                       className="group relative flex flex-col items-center justify-end focus:outline-none focus-visible:ring-2 focus-visible:ring-[#f7efe0]/80 rounded-full px-1 sm:px-1.5 cursor-pointer"
                     >
+                      {/* Soft highlight glow for newly settled plant */}
+                      {isHighlighted && (
+                        <motion.span
+                          aria-hidden
+                          initial={{ opacity: 0, scale: 0.75 }}
+                          animate={{ opacity: [0.35, 0.85, 0.45], scale: [0.92, 1.08, 1] }}
+                          transition={
+                            prefersReduced
+                              ? { duration: 0 }
+                              : { duration: 2.6, repeat: Infinity, ease: "easeInOut" }
+                          }
+                          className="pointer-events-none absolute inset-0 -m-3 rounded-full"
+                          style={{
+                            background:
+                              "radial-gradient(circle, rgba(248, 224, 150, 0.52) 0%, rgba(248, 224, 150, 0.16) 52%, transparent 74%)",
+                          }}
+                        />
+                      )}
                       <Plant
                         id={item.id}
                         stage={item.stage}
@@ -856,8 +887,7 @@ export function PlantMiniScene({
 
 export function mapJourneysToGardenPlants(
   journeys: JourneyRecord[],
-  onNavigate: (path: string) => void,
-  getResumeRoute: (j: JourneyRecord) => string,
+  onSelectJourney: (journey: JourneyRecord) => void,
 ): GardenPlantItem[] {
   return journeys.map((j) => {
     const opt = getOptionById(j.option_id);
@@ -866,10 +896,7 @@ export function mapJourneysToGardenPlants(
       stage: j.plant_stage,
       title: opt?.title ?? "Reflection",
       waiting: j.plant_stage < 3,
-      onSelect: () =>
-        onNavigate(
-          j.plant_stage === 1 ? getResumeRoute(j) : `/plant/${j.journey_id}`,
-        ),
+      onSelect: () => onSelectJourney(j),
     };
   });
 }

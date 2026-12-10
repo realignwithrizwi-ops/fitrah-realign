@@ -1,4 +1,4 @@
-import { type ReactNode } from 'react';
+import { type ReactNode, useEffect } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { ErrorBoundary } from '@/components/error-boundary';
 import { Toaster } from '@/components/ui/toaster';
@@ -9,12 +9,20 @@ import Recognise from '@/pages/Recognise';
 import Release from '@/pages/Release';
 import Realign from '@/pages/Realign';
 import Rise from '@/pages/Rise';
-import PlantDetail from '@/pages/PlantDetail';
 import { Shell } from '@/components/Shell';
 import { ThemeProvider } from '@/lib/theme';
-import { Route, Switch, useLocation, Router as WouterRouter } from 'wouter';
+import { Route, Switch, useLocation, useParams, Router as WouterRouter } from 'wouter';
 
 const queryClient = new QueryClient({ defaultOptions: { queries: { retry: 1, refetchOnWindowFocus: false } } });
+
+function LegacyPlantRedirect() {
+  const { journeyId = '' } = useParams();
+  const [, navigate] = useLocation();
+  useEffect(() => {
+    navigate(journeyId ? `/?open=${encodeURIComponent(journeyId)}` : '/', { replace: true });
+  }, [journeyId, navigate]);
+  return null;
+}
 
 function Router() {
   const [location] = useLocation();
@@ -27,7 +35,7 @@ function Router() {
           <Route path="/journey/:journeyId/release" component={Release} />
           <Route path="/journey/:journeyId/realign" component={Realign} />
           <Route path="/journey/:journeyId/rise" component={Rise} />
-          <Route path="/plant/:journeyId" component={PlantDetail} />
+          <Route path="/plant/:journeyId" component={LegacyPlantRedirect} />
           <Route component={NotFound} />
         </Switch>
       </RoutedErrorBoundary>
