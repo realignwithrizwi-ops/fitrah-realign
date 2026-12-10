@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { Link, useLocation } from "wouter";
 import { ExternalLink } from "lucide-react";
 import {
@@ -11,6 +11,10 @@ import {
 import { SAFETY_CONFIG } from "@/data/safetyConfig";
 import { ThemeBackdrop } from "@/components/ThemeBackdrop";
 import { useTimeTheme } from "@/lib/theme";
+import {
+  JOURNEYS_CHANGED_EVENT,
+  loadJourneys,
+} from "@/lib/journeyStore";
 import { cn } from "@/lib/utils";
 
 export function SupportDialog({
@@ -57,17 +61,45 @@ export function SupportDialog({
 export function Shell({ children }: { children: ReactNode }) {
   const [open, setOpen] = useState(false);
   const { theme } = useTimeTheme();
-  const [location] = useLocation();
+  const [location, navigate] = useLocation();
   const isHome = location === "/" || location === "";
+  const [hasJourneys, setHasJourneys] = useState(() => loadJourneys().length > 0);
+
+  useEffect(() => {
+    const sync = () => setHasJourneys(loadJourneys().length > 0);
+    sync();
+    window.addEventListener(JOURNEYS_CHANGED_EVENT, sync);
+    window.addEventListener("storage", sync);
+    return () => {
+      window.removeEventListener(JOURNEYS_CHANGED_EVENT, sync);
+      window.removeEventListener("storage", sync);
+    };
+  }, [location]);
 
   // On Home during Evening sunset, the upper sky is dusky plum/lavender, so keep the brand light & high-contrast
   const brandOnDarkSky = isHome && (theme === "evening" || theme === "night");
+
+  const goToGarden = (e: React.MouseEvent<HTMLAnchorElement>) => {
+    e.preventDefault();
+    if (!isHome) {
+      navigate("/");
+      requestAnimationFrame(() => {
+        document
+          .getElementById("my-garden")
+          ?.scrollIntoView({ behavior: "smooth", block: "center" });
+      });
+    } else {
+      document
+        .getElementById("my-garden")
+        ?.scrollIntoView({ behavior: "smooth", block: "center" });
+    }
+  };
 
   return (
     <div className="grain relative min-h-[100dvh] flex flex-col">
       <ThemeBackdrop />
 
-      <header className="relative z-20 mx-auto w-full max-w-5xl px-5 pt-5 flex items-center justify-between">
+      <header className="relative z-20 mx-auto w-full max-w-5xl px-5 pt-5 flex items-center justify-between gap-4">
         <Link
           href="/"
           className={cn(
@@ -92,6 +124,22 @@ export function Shell({ children }: { children: ReactNode }) {
           </svg>
           <span className="font-display text-lg">Fitrah Realign</span>
         </Link>
+
+        {hasJourneys && (
+          <a
+            href="/"
+            onClick={goToGarden}
+            data-testid="link-my-garden"
+            className={cn(
+              "text-sm font-medium transition-colors duration-700 underline-offset-4 hover:underline",
+              brandOnDarkSky
+                ? "text-[#fff4ea]/90 hover:text-[#fff4ea]"
+                : "text-foreground/85 hover:text-foreground",
+            )}
+          >
+            My garden
+          </a>
+        )}
       </header>
 
       <main className="relative z-10 flex-1">{children}</main>

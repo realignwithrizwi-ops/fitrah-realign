@@ -461,17 +461,40 @@ export function GardenScene({
           </g>
         )}
 
+        {/* Subtle botanical meadow grass tufts along the horizon where hills meet soil */}
+        <g
+          stroke={theme.hillFront}
+          strokeWidth="1.8"
+          strokeLinecap="round"
+          fill="none"
+          opacity="0.72"
+        >
+          <path d="M96 454 Q93 442 88 436 M98 454 Q100 440 105 434" />
+          <path d="M242 450 Q239 438 234 432 M245 450 Q248 437 253 433" />
+          <path d="M412 448 Q409 437 405 431 M415 448 Q418 436 422 432" />
+          <path d="M624 452 Q621 440 616 434 M627 452 Q630 439 635 434" />
+          <path d="M818 452 Q815 441 810 435 M821 452 Q824 439 829 434" />
+          <path d="M1014 450 Q1011 438 1006 432 M1017 450 Q1020 437 1025 433" />
+          <path d="M1126 449 Q1123 438 1118 433 M1129 449 Q1132 437 1136 433" />
+        </g>
+
         {/* Warm soil ground strip where plants grow directly from the earth */}
         <path
-          d="M0 456 Q 360 442 740 454 T 1200 448 L 1200 540 L 0 540 Z"
+          d="M0 450 Q 340 434 720 448 T 1200 442 L 1200 540 L 0 540 Z"
           fill={`url(#${soilGradId})`}
         />
         <path
-          d="M0 456 Q 360 442 740 454 T 1200 448"
+          d="M0 450 Q 340 434 720 448 T 1200 442"
           stroke={theme.soilRim}
-          strokeOpacity="0.28"
+          strokeOpacity="0.3"
           strokeWidth="2"
           fill="none"
+        />
+        {/* Soft foreground earth contour for visual depth */}
+        <path
+          d="M0 492 Q 300 478 640 490 T 1200 484 L 1200 540 L 0 540 Z"
+          fill={theme.soilBottom}
+          opacity="0.45"
         />
       </svg>
 
@@ -533,7 +556,7 @@ export function GardenScene({
         </div>
 
         {/* Soil bed with plants (or empty-state glowing seed) */}
-        <div className="mt-12 sm:mt-16 pb-7 sm:pb-9">
+        <div id="my-garden" className="mt-10 sm:mt-14 pb-6 sm:pb-8">
           {plants.length === 0 ? (
             <div
               className="mx-auto max-w-md px-5 pt-6 pb-2 flex flex-col items-center text-center"
@@ -586,45 +609,72 @@ export function GardenScene({
             </div>
           ) : (
             <div
-              className="mx-auto max-w-5xl px-2 sm:px-8 overflow-x-auto"
+              className="mx-auto max-w-5xl px-2 sm:px-8 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
               data-testid="garden-plants-bed"
             >
-              <div className="flex items-end justify-center gap-1 sm:gap-5 min-w-max mx-auto pt-4 pb-2 px-1">
+              <div className="flex items-end justify-center min-w-max mx-auto pt-8 pb-5 px-2 sm:px-6 gap-1 sm:gap-5">
                 {plants.map((item) => {
                   const seed = hashSeed(item.id);
-                  const scale = 0.88 + ((seed % 24) / 100);
-                  const yOffset = ((seed >>> 5) % 14) - 5;
-                  const xNudge = (((seed >>> 10) % 11) - 5) * 1.2;
-                  const plantPx = Math.round(96 * scale);
+                  // Three organic depth layers (0 = back slope, 1 = mid bed, 2 = foreground)
+                  const depthLayer = seed % 3;
+                  const baseByDepth = depthLayer === 0 ? 92 : depthLayer === 1 ? 110 : 124;
+                  const sizeJitter = 0.92 + (((seed >>> 3) % 17) / 100); // 0.92..1.08
+                  const plantPx = Math.round(baseByDepth * sizeJitter);
+                  const yOffset =
+                    depthLayer === 0
+                      ? -14 + ((seed >>> 8) % 5)
+                      : depthLayer === 1
+                        ? -3 + ((seed >>> 8) % 6)
+                        : 7 + ((seed >>> 8) % 6);
+                  const xNudge = (((seed >>> 12) % 11) - 5) * 1.4;
+                  const zIndex = depthLayer === 0 ? 10 : depthLayer === 1 ? 20 : 30;
 
                   return (
                     <motion.button
                       key={item.id}
                       type="button"
                       onClick={item.onSelect}
-                      whileHover={prefersReduced ? undefined : { scale: 1.06, y: -3 }}
+                      whileHover={prefersReduced ? undefined : { scale: 1.07, y: -4 }}
                       whileTap={prefersReduced ? undefined : { scale: 0.96 }}
                       transition={{ duration: 0.35, ease: "easeOut" }}
                       style={{
                         transform: `translate(${xNudge}px, ${yOffset}px)`,
+                        zIndex,
                       }}
                       data-testid={`button-plant-${item.id}`}
                       aria-label={item.title}
-                      className="group relative flex flex-col items-center focus:outline-none focus-visible:ring-2 focus-visible:ring-[#f7efe0]/80 rounded-2xl px-1 sm:px-2 pb-1 cursor-pointer"
+                      className="group relative flex flex-col items-center justify-end focus:outline-none focus-visible:ring-2 focus-visible:ring-[#f7efe0]/80 rounded-full px-1 sm:px-1.5 cursor-pointer"
                     >
                       <Plant
                         id={item.id}
                         stage={item.stage}
                         size={plantPx}
                       />
-                      <span className="mt-1 max-w-[96px] sm:max-w-[124px] text-[11px] leading-tight text-[#faf3e6] font-medium line-clamp-2 text-center drop-shadow-[0_1px_4px_rgba(12,16,24,0.7)]">
-                        {item.title}
-                      </span>
-                      {item.waiting && (
-                        <span className="mt-0.5 text-[10px] italic font-display text-[#f3e5cf]/90 drop-shadow-[0_1px_3px_rgba(12,16,24,0.65)]">
-                          Whenever you're ready.
-                        </span>
-                      )}
+                      {/* Rooted earth shadow & tiny meadow grass tuft so the stem sits naturally in the soil */}
+                      <svg
+                        viewBox="0 0 64 14"
+                        width={Math.round(plantPx * 0.56)}
+                        height="12"
+                        className="-mt-2.5 pointer-events-none"
+                        aria-hidden
+                      >
+                        <ellipse
+                          cx="32"
+                          cy="9"
+                          rx="20"
+                          ry="3.6"
+                          fill="#120e0b"
+                          opacity={depthLayer === 2 ? 0.36 : 0.26}
+                        />
+                        <path
+                          d="M23 9 Q21 4 18 2 M28 9 Q27 5 25 3 M36 9 Q38 4 41 2 M41 9 Q43 5 46 3"
+                          stroke={theme.hillFront}
+                          strokeWidth="1.4"
+                          strokeLinecap="round"
+                          fill="none"
+                          opacity="0.82"
+                        />
+                      </svg>
                     </motion.button>
                   );
                 })}

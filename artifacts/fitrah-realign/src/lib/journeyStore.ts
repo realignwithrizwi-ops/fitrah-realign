@@ -61,8 +61,17 @@ export function loadJourneys(): JourneyRecord[] {
   }
 }
 
+export const JOURNEYS_CHANGED_EVENT = "fitrah:journeys-changed";
+
+function notifyJourneysChanged(): void {
+  if (typeof window !== "undefined") {
+    window.dispatchEvent(new Event(JOURNEYS_CHANGED_EVENT));
+  }
+}
+
 function saveJourneys(journeys: JourneyRecord[]): void {
   window.localStorage.setItem(STORAGE_KEY, JSON.stringify(journeys));
+  notifyJourneysChanged();
 }
 
 export function getJourneyById(journeyId: string): JourneyRecord | undefined {
@@ -416,6 +425,7 @@ export function deleteAllJourneyData(): void {
     window.sessionStorage.removeItem(SESSION_PROMPT_SHOWN_KEY);
     window.sessionStorage.removeItem(SESSION_VISIT_RECORDED_KEY);
     cachedPreviousVisit = null;
+    notifyJourneysChanged();
   } catch {
     // ignore storage errors
   }
