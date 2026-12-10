@@ -83,7 +83,7 @@ export default function PlantDetail() {
         <Row label="Quran">{journey.quran_reference}</Row>
       )}
       {journey.plant_stage >= 2 && (
-        <Row label={option.realign_prompt}>
+        <Row label={thought?.realign_prompt ?? option.realign_prompt}>
           {journey.water_answer || (
             <span className="text-muted-foreground">Left unspoken</span>
           )}

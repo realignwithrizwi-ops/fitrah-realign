@@ -7,6 +7,7 @@ export interface ThoughtOption {
   id: string;
   text: string;
   verse: string;
+  realign_prompt: string;
 }
 
 export interface ShiftOption {
@@ -64,16 +65,22 @@ export const REFLECTION_OPTIONS: ReflectionOptionContent[] = [
         id: "t1",
         text: "If I'm in the kitchen all day, am I even making the most of Ramadan?",
         verse: "16:97",
+        realign_prompt:
+          "As you read this, what goodness are you overlooking in your everyday efforts?",
       },
       {
         id: "t2",
         text: "Everyone else gets time for worship, but I barely get a moment.",
         verse: "17:19",
+        realign_prompt:
+          "As you read this, what effort are you dismissing simply because it goes unseen?",
       },
       {
         id: "t3",
         text: "I should be able to manage everything without feeling exhausted.",
         verse: "4:28",
+        realign_prompt:
+          "As you read this, what are you holding onto that you don't have to carry alone?",
       },
     ],
     question:
@@ -139,16 +146,22 @@ export const REFLECTION_OPTIONS: ReflectionOptionContent[] = [
         id: "t1",
         text: "I give so much to work that I have nothing left for Allah.",
         verse: "28:77",
+        realign_prompt:
+          "As you read this, what might balance look like without neglecting either your worldly responsibilities or your Hereafter?",
       },
       {
         id: "t2",
         text: "When I'm tired, my worship doesn't feel meaningful.",
         verse: "64:16",
+        realign_prompt:
+          "As you read this, what would worship look like if you honoured your capacity today?",
       },
       {
         id: "t3",
         text: "I'll make more time for worship when the weekend comes.",
         verse: "57:16",
+        realign_prompt:
+          "As you read this, what are you waiting for before you give Allah a moment of your attention?",
       },
     ],
     question:
@@ -217,16 +230,22 @@ export const REFLECTION_OPTIONS: ReflectionOptionContent[] = [
         id: "t1",
         text: "If I can't do as much worship as others, I'm falling behind.",
         verse: "73:20",
+        realign_prompt:
+          "As you read this, what feels possible when you stop measuring your effort against someone else's?",
       },
       {
         id: "t2",
         text: "I should push through my tiredness instead of slowing down.",
         verse: "2:195",
+        realign_prompt:
+          "As you read this, what might change if you treated your body's needs with care instead of resistance?",
       },
       {
         id: "t3",
         text: "If my body or health limits me, I'm missing out on Ramadan.",
         verse: "48:17",
+        realign_prompt:
+          "As you read this, what blame are you placing on yourself for a limitation you didn't choose?",
       },
     ],
     question:
@@ -292,16 +311,22 @@ export const REFLECTION_OPTIONS: ReflectionOptionContent[] = [
         id: "t1",
         text: "I've lost the Ramadan I used to have before becoming a mother.",
         verse: "25:74",
+        realign_prompt:
+          "As you read this, what might a meaningful Ramadan look like in this season of motherhood?",
       },
       {
         id: "t2",
         text: "I can't focus on worship with the children constantly needing me.",
         verse: "31:14",
+        realign_prompt:
+          "As you read this, what expectation of yourself could you soften in this season?",
       },
       {
         id: "t3",
         text: "Other mothers seem to manage motherhood and Ramadan better than I do.",
         verse: "20:131",
+        realign_prompt:
+          "As you read this, whose version of motherhood are you using to measure your own?",
       },
     ],
     question:
@@ -367,16 +392,22 @@ export const REFLECTION_OPTIONS: ReflectionOptionContent[] = [
         id: "t1",
         text: "Everyone seems to be finishing the Quran, except me.",
         verse: "47:24",
+        realign_prompt:
+          "As you read this, what could change if you focused on understanding rather than counting?",
       },
       {
         id: "t2",
         text: "My Ramadan doesn't feel as meaningful as theirs.",
         verse: "49:13",
+        realign_prompt:
+          "As you read this, what makes a Ramadan meaningful beyond what others can see?",
       },
       {
         id: "t3",
         text: "If I'm not doing what others are doing, I'm falling behind.",
         verse: "6:164",
+        realign_prompt:
+          "As you read this, what part of your Ramadan is yours to focus on, without comparison?",
       },
     ],
     question:
@@ -441,16 +472,22 @@ export const REFLECTION_OPTIONS: ReflectionOptionContent[] = [
         id: "t1",
         text: "I'm missing the best days of Ramadan.",
         verse: "97:5",
+        realign_prompt:
+          "As you read this, what connection with Allah is still open to you today?",
       },
       {
         id: "t2",
         text: "Everyone else is worshipping, while I have to sit this out.",
         verse: "9:92",
+        realign_prompt:
+          "As you read this, what would you like Allah to know about how this feels?",
       },
       {
         id: "t3",
         text: "If I can't pray or fast, I'm not doing enough for Allah.",
         verse: "2:152",
+        realign_prompt:
+          "As you read this, what is one way you can remember Allah today?",
       },
     ],
     question:
@@ -516,16 +553,22 @@ export const REFLECTION_OPTIONS: ReflectionOptionContent[] = [
         id: "t1",
         text: "Everyone else seems to have family around them.",
         verse: "2:186",
+        realign_prompt:
+          "As you read this, what would you like to turn to Allah with in this moment?",
       },
       {
         id: "t2",
         text: "Ramadan is meant to feel warm, but I'm not experiencing that.",
         verse: "94:6",
+        realign_prompt:
+          "As you read this, what have you been carrying silently that you haven't put into words?",
       },
       {
         id: "t3",
         text: "I feel like I'm the only one going through this.",
         verse: "50:16",
+        realign_prompt:
+          "As you read this, where might you find a little ease in the middle of this loneliness?",
       },
     ],
     question:
@@ -591,16 +634,22 @@ export const REFLECTION_OPTIONS: ReflectionOptionContent[] = [
         id: "t1",
         text: "If I don't make the most of these nights, my whole Ramadan is wasted.",
         verse: "99:7",
+        realign_prompt:
+          "As you read this, what small good might you be overlooking in your Ramadan?",
       },
       {
         id: "t2",
         text: "I'm too tired to give these nights the attention they deserve.",
         verse: "97:3",
+        realign_prompt:
+          "As you read this, what can you bring to these nights without exceeding your capacity?",
       },
       {
         id: "t3",
         text: "I don't know what to do beyond my usual worship.",
         verse: "7:55",
+        realign_prompt:
+          "As you read this, what quiet du'a has been sitting in your heart?",
       },
     ],
     question:
@@ -666,16 +715,22 @@ export const REFLECTION_OPTIONS: ReflectionOptionContent[] = [
         id: "t1",
         text: "I'm praying, but my heart doesn't feel present.",
         verse: "20:14",
+        realign_prompt:
+          "As you read this, what could help you become more present in your next prayer?",
       },
       {
         id: "t2",
         text: "I don't feel connected to Allah the way I wish I did.",
         verse: "39:53",
+        realign_prompt:
+          "As you read this, what would coming back to Allah, just as you are, look like?",
       },
       {
         id: "t3",
         text: "I need to do more worship to feel that connection.",
         verse: "67:2",
+        realign_prompt:
+          "As you read this, what could you bring more presence to, instead of adding more?",
       },
     ],
     question:

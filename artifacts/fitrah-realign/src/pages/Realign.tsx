@@ -23,13 +23,16 @@ export default function Realign() {
   const [, navigate] = useLocation();
   const { journey, option } = useJourney(journeyId);
 
-  const verseReference = useMemo(() => {
-    if (!journey || !option) return "";
-    const pickedThought = option.thoughts.find(
-      (t) => t.id === journey.thought_id,
+  const pickedThought = useMemo(() => {
+    if (!journey || !option) return undefined;
+    return (
+      option.thoughts.find((t) => t.id === journey.thought_id) ??
+      option.thoughts.find((t) => t.verse === journey.quran_reference)
     );
-    return pickedThought?.verse ?? journey.quran_reference ?? "";
   }, [journey, option]);
+
+  const verseReference = pickedThought?.verse ?? journey?.quran_reference ?? "";
+  const realignPrompt = pickedThought?.realign_prompt ?? option?.realign_prompt ?? "";
 
   const queryParams = useMemo(
     () => ({ reference: verseReference }),
@@ -189,7 +192,7 @@ export default function Realign() {
         className="mt-10 font-display text-2xl leading-snug"
         data-testid="text-realign-prompt"
       >
-        {option.realign_prompt}
+        {realignPrompt}
       </p>
       <textarea
         rows={4}
