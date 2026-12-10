@@ -37,8 +37,8 @@ export function StepFrame({
       <div className="mt-6 flex gap-1.5" aria-label="Steps">
         {STEPS.map((s, i) => (
           <div key={s} className="flex-1">
-            <div className={cn("h-1 rounded-full transition-colors duration-700", i <= idx ? "bg-primary" : "bg-muted")} />
-            <div className={cn("mt-2 text-[11px] uppercase tracking-[0.18em]", i === idx ? "text-foreground" : "text-muted-foreground/70")}>{s}</div>
+            <div className={cn("h-1 rounded-full transition-colors duration-700", i <= idx ? "bg-primary" : "bg-foreground/15")} />
+            <div className={cn("mt-2 text-[11px] uppercase tracking-[0.18em]", i === idx ? "text-foreground font-medium" : "text-muted-foreground")}>{s}</div>
           </div>
         ))}
       </div>
@@ -66,7 +66,7 @@ export function PrimaryButton({ children, disabled, onClick, testId }: { childre
       onClick={onClick}
       disabled={disabled}
       data-testid={testId}
-      className="rounded-full bg-primary text-primary-foreground px-7 py-3.5 text-sm font-medium shadow-[0_10px_30px_-12px_hsl(186_38%_27%/.6)] transition-all duration-300 hover:-translate-y-0.5 active:translate-y-0 disabled:opacity-40 disabled:hover:translate-y-0"
+      className="rounded-full bg-primary text-primary-foreground px-7 py-3.5 text-sm font-medium theme-primary-btn transition-all duration-300 hover:-translate-y-0.5 active:translate-y-0 disabled:opacity-40 disabled:hover:translate-y-0"
     >
       {children}
     </button>
@@ -74,4 +74,4 @@ export function PrimaryButton({ children, disabled, onClick, testId }: { childre
 }
 
 export const textareaCls =
-  "w-full rounded-2xl border border-input bg-card/80 px-4 py-3 text-base leading-relaxed placeholder:text-muted-foreground/70 focus:outline-none focus:ring-2 focus:ring-ring/40 transition";
+  "w-full rounded-2xl border border-input theme-input text-foreground px-4 py-3 text-base leading-relaxed placeholder:text-muted-foreground/80 focus:outline-none focus:ring-2 focus:ring-ring/50 transition";

@@ -54,7 +54,7 @@ export default function PlantDetail() {
 
   const reflection = (
     <div
-      className="rounded-3xl border border-card-border bg-card/90 px-6 sm:px-8 py-3 shadow-[0_14px_38px_-22px_rgba(32,58,64,0.2)]"
+      className="rounded-3xl border border-card-border/80 theme-card text-card-foreground px-6 sm:px-8 py-3"
       data-testid="card-reflection"
     >
       {feeling && (
@@ -164,7 +164,7 @@ export default function PlantDetail() {
             className="mt-9"
           >
             <div
-              className="rounded-3xl bg-secondary/75 p-7 sm:p-8 text-center shadow-[0_14px_34px_-22px_rgba(32,58,64,0.2)]"
+              className="rounded-3xl border border-card-border/75 bg-secondary/85 text-secondary-foreground p-7 sm:p-8 text-center shadow-[0_14px_34px_-22px_rgba(10,18,36,0.28)]"
               data-testid="card-current-shift"
             >
               <p className="text-[11px] uppercase tracking-[0.18em] text-secondary-foreground/80">
@@ -182,7 +182,7 @@ export default function PlantDetail() {
                   setBloomKey((k) => k + 1);
                   refresh();
                 }}
-                className="rounded-full bg-primary text-primary-foreground py-3.5 text-sm font-medium transition hover:-translate-y-0.5 shadow-[0_10px_24px_-12px_rgba(20,50,55,0.5)]"
+                className="rounded-full bg-primary text-primary-foreground py-3.5 text-sm font-medium theme-primary-btn transition hover:-translate-y-0.5"
                 data-testid="button-tried"
               >
                 I tried it
@@ -192,7 +192,7 @@ export default function PlantDetail() {
                   markShiftNotYet(journeyId);
                   navigate("/");
                 }}
-                className="rounded-full border border-input bg-card/85 py-3.5 text-sm transition hover:bg-card"
+                className="rounded-full border border-input theme-card theme-card-interactive text-card-foreground py-3.5 text-sm transition"
                 data-testid="button-not-yet"
               >
                 Not yet
@@ -202,7 +202,7 @@ export default function PlantDetail() {
                   markShiftDidntWork(journeyId);
                   refresh();
                 }}
-                className="rounded-full border border-input bg-card/85 py-3.5 text-sm transition hover:bg-card"
+                className="rounded-full border border-input theme-card theme-card-interactive text-card-foreground py-3.5 text-sm transition"
                 data-testid="button-didnt-work"
               >
                 It didn't work for me
@@ -224,7 +224,7 @@ export default function PlantDetail() {
       {grown && (
         <div className="mt-9 space-y-7">
           {reflection}
-          <div className="rounded-3xl border border-card-border bg-accent/40 p-7 shadow-[0_12px_32px_-20px_rgba(90,60,40,0.2)]">
+          <div className="rounded-3xl border border-card-border/80 theme-card text-card-foreground p-7">
             <p className="font-display text-xl">What felt different?</p>
             {journey.felt_different_answer ? (
               <p className="mt-2.5 leading-relaxed" data-testid="text-felt-different">

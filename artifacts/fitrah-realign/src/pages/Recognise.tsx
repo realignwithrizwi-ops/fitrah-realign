@@ -39,7 +39,9 @@ export default function Recognise() {
               data-testid={`button-feeling-${f.id}`}
               className={cn(
                 "rounded-full border px-4 py-2.5 text-sm text-left transition-all duration-300",
-                on ? "bg-accent border-accent-foreground/30 text-accent-foreground scale-[1.03] shadow-sm" : "bg-card/70 border-card-border hover:bg-card hover:-translate-y-0.5",
+                on
+                  ? "bg-accent border-accent-foreground/40 text-accent-foreground scale-[1.03] shadow-sm"
+                  : "theme-card theme-card-interactive border-card-border/80 text-card-foreground hover:-translate-y-0.5",
               )}
             >
               {f.label}
@@ -55,7 +57,7 @@ export default function Recognise() {
             exit={{ opacity: 0, height: 0 }}
             className="overflow-hidden"
           >
-            <div className="mt-6 rounded-2xl bg-secondary/70 border border-secondary-foreground/10 p-5 text-secondary-foreground leading-relaxed" data-testid="card-heavy-message">
+            <div className="mt-6 rounded-2xl border theme-support-card p-5 leading-relaxed" data-testid="card-heavy-message">
               {SAFETY_CONFIG.heavyMessage}
             </div>
           </motion.div>

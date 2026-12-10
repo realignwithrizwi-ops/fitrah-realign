@@ -3,94 +3,129 @@ import { motion, useReducedMotion } from "framer-motion";
 import type { JourneyRecord, PlantStage } from "@/lib/journeyStore";
 import { getOptionById } from "@/data/content";
 import { Plant } from "@/components/Plant";
+import { useTimeTheme, type TimeTheme } from "@/lib/theme";
 import { cn } from "@/lib/utils";
 
-export type SkyPeriod = "dawn" | "day" | "dusk" | "night";
-
-export function getSkyPeriod(date = new Date()): SkyPeriod {
-  const h = date.getHours();
-  if (h >= 4 && h < 7) return "dawn";
-  if (h >= 7 && h < 17) return "day";
-  if (h >= 17 && h < 20) return "dusk";
-  return "night";
-}
-
 interface SkyTheme {
-  stops: [string, string, string];
+  stops: [string, string, string, string];
   hillBack: string;
   hillMid: string;
   hillFront: string;
   soilTop: string;
   soilBottom: string;
+  soilRim: string;
   textClass: string;
   subTextClass: string;
   patternStroke: string;
+  patternOpacity: number;
   moteColor: string;
   showStars: boolean;
   showCrescent: boolean;
   showSun: boolean;
+  showClouds: boolean;
+  showMosque: boolean;
+  mosqueColor: string;
+  mosqueWindows: boolean;
+  showLanterns: boolean;
+  showDew: boolean;
 }
 
-const SKY_THEMES: Record<SkyPeriod, SkyTheme> = {
-  dawn: {
-    stops: ["#2c3f63", "#7b6c8d", "#e8c4b4"],
-    hillBack: "#7b7a91",
-    hillMid: "#6f8079",
-    hillFront: "#5d7768",
-    soilTop: "#6d5b4e",
-    soilBottom: "#55453b",
-    textClass: "text-[#fdf6ec]",
-    subTextClass: "text-[#f2e5dc]",
-    patternStroke: "#fff4e6",
-    moteColor: "#ffecc7",
-    showStars: true,
-    showCrescent: false,
-    showSun: true,
-  },
-  day: {
-    stops: ["#c8e0df", "#e5efe2", "#f6ebd7"],
-    hillBack: "#b5cbbd",
-    hillMid: "#94b49f",
-    hillFront: "#769a82",
-    soilTop: "#846d5b",
-    soilBottom: "#6a5647",
-    textClass: "text-[#1d393f]",
-    subTextClass: "text-[#355359]",
-    patternStroke: "#1d393f",
-    moteColor: "#fff8df",
+const SKY_THEMES: Record<TimeTheme, SkyTheme> = {
+  morning: {
+    // Soft sunrise: peach, blush, pale apricot, creamy ivory
+    stops: ["#f2cfc4", "#f8ddd1", "#fcebd9", "#fdf5eb"],
+    hillBack: "#d4c8be",
+    hillMid: "#a6bea8",
+    hillFront: "#7fa086",
+    soilTop: "#836957",
+    soilBottom: "#675142",
+    soilRim: "#d6b89e",
+    textClass: "text-[#243b2d]",
+    subTextClass: "text-[#584239]",
+    patternStroke: "#8e5f4b",
+    patternOpacity: 0.065,
+    moteColor: "#fff8e8",
     showStars: false,
     showCrescent: false,
     showSun: true,
+    showClouds: true,
+    showMosque: false,
+    mosqueColor: "transparent",
+    mosqueWindows: false,
+    showLanterns: false,
+    showDew: true,
   },
-  dusk: {
-    stops: ["#4e466e", "#b9706a", "#efc08e"],
-    hillBack: "#7a5e72",
-    hillMid: "#626a6d",
-    hillFront: "#4e675e",
-    soilTop: "#665246",
-    soilBottom: "#4e3e35",
-    textClass: "text-[#fff5e8]",
-    subTextClass: "text-[#fae3cf]",
-    patternStroke: "#fff2df",
-    moteColor: "#ffe4b3",
+  afternoon: {
+    // Warm cream, soft butter yellow, muted olive & beige, airy sunlight
+    stops: ["#f5e8bf", "#f8eed0", "#faf3df", "#f9f4e6"],
+    hillBack: "#cdd0b6",
+    hillMid: "#a8b38f",
+    hillFront: "#7d926c",
+    soilTop: "#7f6c54",
+    soilBottom: "#64533f",
+    soilRim: "#cfbe9c",
+    textClass: "text-[#1f3a2c]",
+    subTextClass: "text-[#4e4936]",
+    patternStroke: "#6d663f",
+    patternOpacity: 0.065,
+    moteColor: "#fff9dc",
     showStars: false,
-    showCrescent: true,
+    showCrescent: false,
+    showSun: true,
+    showClouds: false,
+    showMosque: false,
+    mosqueColor: "transparent",
+    mosqueWindows: false,
+    showLanterns: false,
+    showDew: false,
+  },
+  evening: {
+    // Dusty lavender, mauve, dusty rose, terracotta & amber sunset
+    stops: ["#544266", "#8c596e", "#c4776e", "#e8b087"],
+    hillBack: "#6d4e66",
+    hillMid: "#5b4c5e",
+    hillFront: "#485452",
+    soilTop: "#5f493e",
+    soilBottom: "#46352d",
+    soilRim: "#d4a487",
+    textClass: "text-[#fff4ea]",
+    subTextClass: "text-[#fae1cf]",
+    patternStroke: "#fff0de",
+    patternOpacity: 0.075,
+    moteColor: "#ffe0a8",
+    showStars: false,
+    showCrescent: false,
     showSun: false,
+    showClouds: false,
+    showMosque: true,
+    mosqueColor: "#462f48",
+    mosqueWindows: false,
+    showLanterns: true,
+    showDew: false,
   },
   night: {
-    stops: ["#15253c", "#233a58", "#475572"],
-    hillBack: "#2d4057",
-    hillMid: "#29464d",
-    hillFront: "#264743",
-    soilTop: "#443a35",
-    soilBottom: "#332b27",
-    textClass: "text-[#f7efe0]",
-    subTextClass: "text-[#d9d6df]",
-    patternStroke: "#f7efe0",
-    moteColor: "#f7e6b7",
+    // Deep midnight navy & indigo gradients, stars, crescent, mosque with warm windows, golden lanterns
+    stops: ["#081124", "#101e3c", "#182b52", "#223862"],
+    hillBack: "#182746",
+    hillMid: "#193048",
+    hillFront: "#1d3840",
+    soilTop: "#332c2d",
+    soilBottom: "#231e21",
+    soilRim: "#bfa26a",
+    textClass: "text-[#f7eedb]",
+    subTextClass: "text-[#dfd1b5]",
+    patternStroke: "#e6c886",
+    patternOpacity: 0.07,
+    moteColor: "#f8e09e",
     showStars: true,
     showCrescent: true,
     showSun: false,
+    showClouds: false,
+    showMosque: true,
+    mosqueColor: "#0c1730",
+    mosqueWindows: true,
+    showLanterns: true,
+    showDew: false,
   },
 };
 
@@ -104,12 +139,12 @@ function hashSeed(s: string): number {
 }
 
 const MOTES = [
-  { cx: 14, cy: 32, r: 2.1, delay: "0s", dur: "7.5s" },
-  { cx: 28, cy: 54, r: 1.7, delay: "-2.1s", dur: "8.8s" },
-  { cx: 46, cy: 26, r: 2.4, delay: "-4.3s", dur: "6.9s" },
-  { cx: 64, cy: 48, r: 1.8, delay: "-1.2s", dur: "8.2s" },
-  { cx: 82, cy: 36, r: 2.2, delay: "-3.4s", dur: "7.8s" },
-  { cx: 91, cy: 58, r: 1.6, delay: "-5.1s", dur: "9.1s" },
+  { cx: 14, cy: 32, r: 2.0, delay: "0s", dur: "7.6s" },
+  { cx: 28, cy: 54, r: 1.6, delay: "-2.1s", dur: "8.8s" },
+  { cx: 46, cy: 26, r: 2.2, delay: "-4.3s", dur: "7.0s" },
+  { cx: 64, cy: 48, r: 1.7, delay: "-1.2s", dur: "8.2s" },
+  { cx: 82, cy: 36, r: 2.1, delay: "-3.4s", dur: "7.9s" },
+  { cx: 91, cy: 58, r: 1.5, delay: "-5.1s", dur: "9.2s" },
 ];
 
 const STARS = [
@@ -122,7 +157,63 @@ const STARS = [
   { x: 74, y: 13, r: 1.5, d: "0.4s" },
   { x: 88, y: 19, r: 1.2, d: "1.5s" },
   { x: 94, y: 10, r: 1.1, d: "2.5s" },
+  { x: 14, y: 31, r: 0.9, d: "1.4s" },
+  { x: 82, y: 29, r: 1.0, d: "2.1s" },
 ];
+
+function SceneLantern({
+  x,
+  cordLen,
+  scale = 1,
+  glowId,
+  reduced,
+  delay = "0s",
+}: {
+  x: number;
+  cordLen: number;
+  scale?: number;
+  glowId: string;
+  reduced: boolean;
+  delay?: string;
+}) {
+  return (
+    <g
+      transform={`translate(${x}, 0)`}
+      className={reduced ? undefined : "lantern-sway"}
+      style={reduced ? undefined : { animationDelay: delay }}
+    >
+      <line
+        x1="0"
+        y1="0"
+        x2="0"
+        y2={cordLen}
+        stroke="#e2be76"
+        strokeWidth="1.2"
+        strokeOpacity="0.65"
+      />
+      <g transform={`translate(0, ${cordLen}) scale(${scale})`}>
+        <circle cx="0" cy="18" r="32" fill={`url(#${glowId})`} />
+        <path d="M-5 3 Q0 -3 5 3 Z" fill="#c99e52" />
+        <rect x="-7" y="3" width="14" height="2.4" rx="1" fill="#e2be76" />
+        <path
+          d="M-6 5.5 L-9 18 L-5.5 29 L5.5 29 L9 18 L6 5.5 Z"
+          fill="#f8dc92"
+          fillOpacity="0.9"
+          stroke="#c99e52"
+          strokeWidth="1.2"
+        />
+        <path
+          d="M0 6 L0 29 M-6 18 L6 18"
+          stroke="#9e7432"
+          strokeWidth="0.9"
+          strokeOpacity="0.55"
+        />
+        <ellipse cx="0" cy="17.5" rx="3.5" ry="5.5" fill="#fff8de" opacity="0.95" />
+        <path d="M-5 29 L0 34.5 L5 29 Z" fill="#c99e52" />
+      </g>
+    </g>
+  );
+}
 
 export interface GardenPlantItem {
   id: string;
@@ -133,9 +224,10 @@ export interface GardenPlantItem {
 }
 
 /**
- * Illustrated Heart Garden scene (SVG sky, subtle 8-point star tessellation,
- * crescent at dusk/night, layered soft hills, drifting light motes, warm soil,
- * and plants growing directly from the earth with stable seeded placement).
+ * Illustrated Heart Garden scene — follows the active time-of-day theme
+ * (Morning, Afternoon, Evening, Night) with SVG sky, 8-point star tessellation,
+ * theme-specific atmospheric details, layered hills, warm soil bed, and
+ * potless seeded plants.
  */
 export function GardenScene({
   plants,
@@ -143,30 +235,32 @@ export function GardenScene({
   heading,
   subheading,
   action,
-  period: forcedPeriod,
+  period: forcedTheme,
 }: {
   plants: GardenPlantItem[];
   eyebrow?: React.ReactNode;
   heading: React.ReactNode;
   subheading?: React.ReactNode;
   action?: React.ReactNode;
-  period?: SkyPeriod;
+  period?: TimeTheme;
 }) {
   const uid = useId().replace(/:/g, "");
-  const prefersReduced = useReducedMotion();
-  const period = forcedPeriod ?? getSkyPeriod();
-  const theme = SKY_THEMES[period];
+  const prefersReduced = Boolean(useReducedMotion());
+  const { theme: activeTheme } = useTimeTheme();
+  const themeKey = forcedTheme ?? activeTheme;
+  const theme = SKY_THEMES[themeKey];
 
   const skyGradId = `sky-${uid}`;
   const soilGradId = `soil-${uid}`;
   const starPatId = `starpat-${uid}`;
   const crescentMaskId = `crescent-${uid}`;
   const sunGlowId = `sunglow-${uid}`;
+  const lanternGlowId = `lglow-${uid}`;
   const seedGlowId = `seedglow-${uid}`;
 
   return (
     <section
-      className="relative overflow-hidden rounded-b-[2.5rem] sm:rounded-b-[3.25rem] shadow-[0_24px_60px_-34px_rgba(32,58,64,0.32)]"
+      className="relative overflow-hidden rounded-b-[2.5rem] sm:rounded-b-[3.25rem] shadow-[0_24px_60px_-34px_rgba(10,18,36,0.42)]"
       data-testid="garden-scene"
     >
       {/* Background illustrated SVG */}
@@ -179,8 +273,9 @@ export function GardenScene({
         <defs>
           <linearGradient id={skyGradId} x1="0%" y1="0%" x2="0%" y2="100%">
             <stop offset="0%" stopColor={theme.stops[0]} />
-            <stop offset="56%" stopColor={theme.stops[1]} />
-            <stop offset="100%" stopColor={theme.stops[2]} />
+            <stop offset="38%" stopColor={theme.stops[1]} />
+            <stop offset="74%" stopColor={theme.stops[2]} />
+            <stop offset="100%" stopColor={theme.stops[3]} />
           </linearGradient>
 
           <linearGradient id={soilGradId} x1="0%" y1="0%" x2="0%" y2="100%">
@@ -199,7 +294,7 @@ export function GardenScene({
               fill="none"
               stroke={theme.patternStroke}
               strokeWidth="0.9"
-              strokeOpacity="0.07"
+              strokeOpacity={theme.patternOpacity}
             >
               <path d="M32 6 38.5 25.5 58 32 38.5 38.5 32 58 25.5 38.5 6 32 25.5 25.5 Z" />
               <rect
@@ -213,9 +308,15 @@ export function GardenScene({
           </pattern>
 
           <radialGradient id={sunGlowId} cx="50%" cy="50%" r="50%">
-            <stop offset="0%" stopColor="#fff4d2" stopOpacity="0.82" />
-            <stop offset="50%" stopColor="#fbe2a8" stopOpacity="0.32" />
+            <stop offset="0%" stopColor="#fff4d2" stopOpacity="0.86" />
+            <stop offset="48%" stopColor="#fbe2a8" stopOpacity="0.32" />
             <stop offset="100%" stopColor="#fbe2a8" stopOpacity="0" />
+          </radialGradient>
+
+          <radialGradient id={lanternGlowId} cx="50%" cy="50%" r="50%">
+            <stop offset="0%" stopColor="#ffe59e" stopOpacity="0.62" />
+            <stop offset="50%" stopColor="#e8b85a" stopOpacity="0.2" />
+            <stop offset="100%" stopColor="#e8b85a" stopOpacity="0" />
           </radialGradient>
 
           <radialGradient id={seedGlowId} cx="50%" cy="50%" r="50%">
@@ -226,7 +327,7 @@ export function GardenScene({
 
           <mask id={crescentMaskId}>
             <rect width="1200" height="540" fill="white" />
-            <circle cx="1014" cy="98" r="24" fill="black" />
+            <circle cx="1014" cy="96" r="24" fill="black" />
           </mask>
         </defs>
 
@@ -236,75 +337,129 @@ export function GardenScene({
         {/* Subtle geometric sky tessellation */}
         <rect width="1200" height="440" fill={`url(#${starPatId})`} />
 
-        {/* Soft sun glow (dawn / day) */}
+        {/* Soft sun glow (Morning / Afternoon) */}
         {theme.showSun && (
-          <circle cx="990" cy="115" r="95" fill={`url(#${sunGlowId})`} />
+          <circle cx="990" cy="112" r="108" fill={`url(#${sunGlowId})`} />
         )}
 
-        {/* Soft crescent (dusk / night only, no real moon phase) */}
+        {/* Gentle sunrise clouds (Morning) */}
+        {theme.showClouds && (
+          <g opacity="0.62">
+            <path
+              d="M92 142 Q124 120 164 130 Q198 112 238 132 Q268 128 286 150 L78 150 Q82 142 92 142 Z"
+              fill="#fffaf4"
+              className={prefersReduced ? undefined : "cloud-drift"}
+            />
+            <path
+              d="M848 164 Q876 146 910 155 Q940 138 976 156 Q1004 152 1018 172 L836 172 Q840 164 848 164 Z"
+              fill="#fff9f2"
+              className={prefersReduced ? undefined : "cloud-drift"}
+              style={prefersReduced ? undefined : { animationDelay: "-8s" }}
+            />
+          </g>
+        )}
+
+        {/* Glowing crescent moon (Night) */}
         {theme.showCrescent && (
           <g>
-            <circle cx="1000" cy="108" r="56" fill={`url(#${sunGlowId})`} opacity="0.45" />
+            <circle cx="1000" cy="106" r="64" fill={`url(#${sunGlowId})`} opacity="0.52" />
             <circle
               cx="1000"
-              cy="108"
+              cy="106"
               r="26"
-              fill="#fdf2d6"
-              opacity="0.92"
+              fill="#fdf1d2"
+              opacity="0.95"
               mask={`url(#${crescentMaskId})`}
             />
           </g>
         )}
 
-        {/* Soft twinkling stars (dawn / night) */}
+        {/* Tiny glowing stars (Night) */}
         {theme.showStars &&
           STARS.map((s, i) => (
             <circle
               key={i}
               cx={s.x * 12}
               cy={s.y * 5.4}
-              r={s.r * 1.4}
+              r={s.r * 1.35}
               fill="#fff7e2"
-              className={!prefersReduced ? "twinkle" : undefined}
-              style={!prefersReduced ? { animationDelay: s.d } : undefined}
-              opacity="0.85"
+              className={prefersReduced ? undefined : "twinkle"}
+              style={prefersReduced ? undefined : { animationDelay: s.d }}
+              opacity="0.88"
             />
           ))}
 
-        {/* Drifting soft light motes (small glowing dots, not insects) */}
+        {/* Drifting soft light motes */}
         {MOTES.map((m, i) => (
           <circle
             key={i}
             cx={m.cx * 12}
             cy={m.cy * 5.4}
-            r={m.r * 1.5}
+            r={m.r * 1.45}
             fill={theme.moteColor}
-            opacity="0.55"
-            className={!prefersReduced ? "mote-drift" : undefined}
+            opacity={themeKey === "night" ? 0.6 : 0.48}
+            className={prefersReduced ? undefined : "mote-drift"}
             style={
-              !prefersReduced
-                ? { animationDelay: m.delay, animationDuration: m.dur }
-                : undefined
+              prefersReduced
+                ? undefined
+                : { animationDelay: m.delay, animationDuration: m.dur }
             }
           />
         ))}
+
+        {/* Distant mosque silhouettes & minarets (Evening & Night) */}
+        {theme.showMosque && (
+          <g opacity={themeKey === "night" ? 0.78 : 0.45}>
+            {/* Left distant mosque */}
+            <path
+              d="M28 380 L28 338 L66 338 L66 296 L71 268 L76 296 L76 338 L104 338 Q138 292 172 338 L198 338 L198 302 L203 276 L208 302 L208 338 L254 338 L254 380 Z"
+              fill={theme.mosqueColor}
+            />
+            {/* Right distant mosque */}
+            <path
+              d="M936 376 L936 334 L978 334 L978 294 L983 266 L988 294 L988 334 L1016 334 Q1050 286 1084 334 L1112 334 L1112 298 L1117 272 L1122 298 L1122 334 L1168 334 L1168 376 Z"
+              fill={theme.mosqueColor}
+            />
+            {/* Tiny warm golden windows at Night */}
+            {theme.mosqueWindows && (
+              <g fill="#f5cc73" opacity="0.85">
+                <rect x="128" y="328" width="4" height="7" rx="2" />
+                <rect x="140" y="328" width="4" height="7" rx="2" />
+                <rect x="152" y="328" width="4" height="7" rx="2" />
+                <rect x="1038" y="324" width="4" height="7" rx="2" />
+                <rect x="1050" y="324" width="4" height="7" rx="2" />
+                <rect x="1062" y="324" width="4" height="7" rx="2" />
+              </g>
+            )}
+          </g>
+        )}
 
         {/* Layered soft hills */}
         <path
           d="M0 370 Q 220 300 470 345 T 960 330 T 1200 355 L 1200 540 L 0 540 Z"
           fill={theme.hillBack}
-          opacity="0.52"
+          opacity="0.56"
         />
         <path
           d="M0 402 Q 290 340 580 385 T 1200 372 L 1200 540 L 0 540 Z"
           fill={theme.hillMid}
-          opacity="0.72"
+          opacity="0.76"
         />
         <path
           d="M0 432 Q 320 388 680 418 T 1200 406 L 1200 540 L 0 540 Z"
           fill={theme.hillFront}
-          opacity="0.88"
+          opacity="0.9"
         />
+
+        {/* Delicate morning dew sparkles on the foreground hill */}
+        {theme.showDew && (
+          <g fill="#fffdf8" opacity="0.65">
+            <circle cx="192" cy="426" r="2.2" />
+            <circle cx="428" cy="422" r="1.9" />
+            <circle cx="764" cy="428" r="2.1" />
+            <circle cx="980" cy="418" r="2.0" />
+          </g>
+        )}
 
         {/* Warm soil ground strip where plants grow directly from the earth */}
         <path
@@ -313,12 +468,56 @@ export function GardenScene({
         />
         <path
           d="M0 456 Q 360 442 740 454 T 1200 448"
-          stroke="#b89f87"
-          strokeOpacity="0.22"
+          stroke={theme.soilRim}
+          strokeOpacity="0.28"
           strokeWidth="2"
           fill="none"
         />
       </svg>
+
+      {/* Top-anchored glowing hanging lanterns (Evening / Night) — never clipped */}
+      {theme.showLanterns && (
+        <svg
+          viewBox="0 0 1200 180"
+          preserveAspectRatio="xMidYMin meet"
+          className="absolute inset-x-0 top-0 h-[180px] w-full pointer-events-none z-[5]"
+          aria-hidden
+        >
+          <defs>
+            <radialGradient id={`${lanternGlowId}-top`} cx="50%" cy="50%" r="50%">
+              <stop offset="0%" stopColor="#ffe59e" stopOpacity="0.65" />
+              <stop offset="50%" stopColor="#e8b85a" stopOpacity="0.22" />
+              <stop offset="100%" stopColor="#e8b85a" stopOpacity="0" />
+            </radialGradient>
+          </defs>
+          <g opacity={themeKey === "night" ? 0.94 : 0.8}>
+            <SceneLantern
+              x={68}
+              cordLen={52}
+              scale={0.92}
+              glowId={`${lanternGlowId}-top`}
+              reduced={prefersReduced}
+              delay="0s"
+            />
+            <SceneLantern
+              x={124}
+              cordLen={86}
+              scale={0.7}
+              glowId={`${lanternGlowId}-top`}
+              reduced={prefersReduced}
+              delay="-2.2s"
+            />
+            <SceneLantern
+              x={1124}
+              cordLen={68}
+              scale={0.85}
+              glowId={`${lanternGlowId}-top`}
+              reduced={prefersReduced}
+              delay="-1.4s"
+            />
+          </g>
+        </svg>
+      )}
 
       {/* Foreground content: sky header + plants rooted in the ground strip */}
       <div className="relative z-10 pt-[92px] sm:pt-[108px]">
@@ -359,15 +558,15 @@ export function GardenScene({
                   cy="26"
                   r="22"
                   fill={`url(#${seedGlowId}-fg)`}
-                  className={!prefersReduced ? "seed-glow" : undefined}
+                  className={prefersReduced ? undefined : "seed-glow"}
                 />
                 <ellipse
                   cx="40"
                   cy="31"
                   rx="14"
                   ry="4"
-                  fill="#2c241e"
-                  opacity="0.35"
+                  fill="#1e1814"
+                  opacity="0.4"
                 />
                 <path
                   d="M40 20 C 44 23, 44 29, 40 31 C 36 29, 36 23, 40 20 Z"
@@ -381,7 +580,7 @@ export function GardenScene({
                   fill="none"
                 />
               </svg>
-              <p className="mt-1 font-display italic text-base sm:text-lg text-[#f7efe0] drop-shadow-[0_1px_4px_rgba(0,0,0,0.28)]">
+              <p className="mt-1 font-display italic text-base sm:text-lg text-[#f7efe0] drop-shadow-[0_1px_4px_rgba(0,0,0,0.45)]">
                 Your garden begins with one small bud.
               </p>
             </div>
@@ -393,8 +592,8 @@ export function GardenScene({
               <div className="flex items-end justify-center gap-1 sm:gap-5 min-w-max mx-auto pt-4 pb-2 px-1">
                 {plants.map((item) => {
                   const seed = hashSeed(item.id);
-                  const scale = 0.88 + ((seed % 24) / 100); // 0.88 to 1.11
-                  const yOffset = ((seed >>> 5) % 14) - 5; // -5px to +8px organic soil depth
+                  const scale = 0.88 + ((seed % 24) / 100);
+                  const yOffset = ((seed >>> 5) % 14) - 5;
                   const xNudge = (((seed >>> 10) % 11) - 5) * 1.2;
                   const plantPx = Math.round(96 * scale);
 
@@ -418,11 +617,11 @@ export function GardenScene({
                         stage={item.stage}
                         size={plantPx}
                       />
-                      <span className="mt-1 max-w-[96px] sm:max-w-[124px] text-[11px] leading-tight text-[#f7efe0]/90 font-medium line-clamp-2 text-center drop-shadow-[0_1px_3px_rgba(20,25,22,0.55)]">
+                      <span className="mt-1 max-w-[96px] sm:max-w-[124px] text-[11px] leading-tight text-[#faf3e6] font-medium line-clamp-2 text-center drop-shadow-[0_1px_4px_rgba(12,16,24,0.7)]">
                         {item.title}
                       </span>
                       {item.waiting && (
-                        <span className="mt-0.5 text-[10px] italic font-display text-[#f3e5cf]/80 drop-shadow-[0_1px_2px_rgba(20,25,22,0.5)]">
+                        <span className="mt-0.5 text-[10px] italic font-display text-[#f3e5cf]/90 drop-shadow-[0_1px_3px_rgba(12,16,24,0.65)]">
                           Whenever you're ready.
                         </span>
                       )}
@@ -440,8 +639,7 @@ export function GardenScene({
 
 /**
  * Mini illustrated garden scene for the Reflection / Plant Detail screen.
- * Larger plant rooted directly in warm soil with time-of-day sky, subtle
- * geometric pattern, crescent at dusk/night, and soft glow behind the bloom.
+ * Follows the active time-of-day theme.
  */
 export function PlantMiniScene({
   journeyId,
@@ -457,9 +655,9 @@ export function PlantMiniScene({
   justBloomed?: boolean;
 }) {
   const uid = useId().replace(/:/g, "");
-  const prefersReduced = useReducedMotion();
-  const period = getSkyPeriod();
-  const theme = SKY_THEMES[period];
+  const prefersReduced = Boolean(useReducedMotion());
+  const { theme: activeTheme } = useTimeTheme();
+  const theme = SKY_THEMES[activeTheme];
 
   const skyGradId = `msky-${uid}`;
   const soilGradId = `msoil-${uid}`;
@@ -469,7 +667,7 @@ export function PlantMiniScene({
 
   return (
     <div
-      className="relative overflow-hidden rounded-[2rem] border border-card-border/70 shadow-[0_20px_50px_-28px_rgba(32,58,64,0.3)]"
+      className="relative overflow-hidden rounded-[2rem] border border-card-border/70 shadow-[0_20px_50px_-28px_rgba(10,18,36,0.4)]"
       data-testid="plant-mini-scene"
     >
       <svg
@@ -481,8 +679,9 @@ export function PlantMiniScene({
         <defs>
           <linearGradient id={skyGradId} x1="0%" y1="0%" x2="0%" y2="100%">
             <stop offset="0%" stopColor={theme.stops[0]} />
-            <stop offset="58%" stopColor={theme.stops[1]} />
-            <stop offset="100%" stopColor={theme.stops[2]} />
+            <stop offset="40%" stopColor={theme.stops[1]} />
+            <stop offset="76%" stopColor={theme.stops[2]} />
+            <stop offset="100%" stopColor={theme.stops[3]} />
           </linearGradient>
           <linearGradient id={soilGradId} x1="0%" y1="0%" x2="0%" y2="100%">
             <stop offset="0%" stopColor={theme.soilTop} />
@@ -498,7 +697,7 @@ export function PlantMiniScene({
               fill="none"
               stroke={theme.patternStroke}
               strokeWidth="0.8"
-              strokeOpacity="0.07"
+              strokeOpacity={theme.patternOpacity}
             >
               <path d="M26 5 31 21 47 26 31 31 26 47 21 31 5 26 21 21 Z" />
               <rect
@@ -511,8 +710,8 @@ export function PlantMiniScene({
             </g>
           </pattern>
           <radialGradient id={sunGlowId} cx="50%" cy="50%" r="50%">
-            <stop offset="0%" stopColor="#fff4d2" stopOpacity="0.78" />
-            <stop offset="60%" stopColor="#fbe2a8" stopOpacity="0.22" />
+            <stop offset="0%" stopColor="#fff4d2" stopOpacity="0.8" />
+            <stop offset="55%" stopColor="#fbe2a8" stopOpacity="0.24" />
             <stop offset="100%" stopColor="#fbe2a8" stopOpacity="0" />
           </radialGradient>
           <mask id={crescentMaskId}>
@@ -525,34 +724,34 @@ export function PlantMiniScene({
         <rect width="640" height="225" fill={`url(#${starPatId})`} />
 
         {theme.showSun && (
-          <circle cx="535" cy="64" r="56" fill={`url(#${sunGlowId})`} />
+          <circle cx="535" cy="64" r="60" fill={`url(#${sunGlowId})`} />
         )}
 
         {theme.showCrescent && (
           <g>
-            <circle cx="546" cy="58" r="34" fill={`url(#${sunGlowId})`} opacity="0.4" />
+            <circle cx="546" cy="58" r="38" fill={`url(#${sunGlowId})`} opacity="0.45" />
             <circle
               cx="546"
               cy="58"
               r="16"
               fill="#fdf2d6"
-              opacity="0.92"
+              opacity="0.94"
               mask={`url(#${crescentMaskId})`}
             />
           </g>
         )}
 
         {theme.showStars &&
-          STARS.slice(0, 6).map((s, i) => (
+          STARS.slice(0, 7).map((s, i) => (
             <circle
               key={i}
               cx={s.x * 6.4}
               cy={s.y * 3.4}
               r={s.r}
               fill="#fff7e2"
-              className={!prefersReduced ? "twinkle" : undefined}
-              style={!prefersReduced ? { animationDelay: s.d } : undefined}
-              opacity="0.82"
+              className={prefersReduced ? undefined : "twinkle"}
+              style={prefersReduced ? undefined : { animationDelay: s.d }}
+              opacity="0.84"
             />
           ))}
 
@@ -563,12 +762,12 @@ export function PlantMiniScene({
             cy={m.cy * 2.8}
             r={m.r}
             fill={theme.moteColor}
-            opacity="0.52"
-            className={!prefersReduced ? "mote-drift" : undefined}
+            opacity="0.54"
+            className={prefersReduced ? undefined : "mote-drift"}
             style={
-              !prefersReduced
-                ? { animationDelay: m.delay, animationDuration: m.dur }
-                : undefined
+              prefersReduced
+                ? undefined
+                : { animationDelay: m.delay, animationDuration: m.dur }
             }
           />
         ))}
@@ -576,12 +775,12 @@ export function PlantMiniScene({
         <path
           d="M0 198 Q 160 162 330 186 T 640 176 L 640 280 L 0 280 Z"
           fill={theme.hillMid}
-          opacity="0.65"
+          opacity="0.68"
         />
         <path
           d="M0 218 Q 200 192 420 210 T 640 202 L 640 280 L 0 280 Z"
           fill={theme.hillFront}
-          opacity="0.86"
+          opacity="0.88"
         />
         <path
           d="M0 232 Q 210 222 430 230 T 640 226 L 640 280 L 0 280 Z"
@@ -597,7 +796,7 @@ export function PlantMiniScene({
           animateKey={bloomKey}
           justBloomed={justBloomed}
         />
-        <p className="mt-2 font-display italic text-base sm:text-lg text-[#f7efe0] drop-shadow-[0_1px_4px_rgba(20,25,22,0.55)]">
+        <p className="mt-2 font-display italic text-base sm:text-lg text-[#faf3e6] drop-shadow-[0_1px_4px_rgba(12,16,24,0.7)]">
           {title}
         </p>
       </div>

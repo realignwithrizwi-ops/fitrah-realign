@@ -28,7 +28,9 @@ export default function Release() {
               data-testid={`button-thought-${t.id}`}
               className={cn(
                 "rounded-2xl border p-5 text-left font-display text-lg leading-snug transition-all duration-300",
-                on ? "bg-accent border-accent-foreground/30 text-accent-foreground" : "bg-card/70 border-card-border hover:bg-card hover:translate-x-1",
+                on
+                  ? "bg-accent border-accent-foreground/40 text-accent-foreground"
+                  : "theme-card theme-card-interactive border-card-border/80 text-card-foreground hover:translate-x-1",
               )}
             >
               <span className="italic">"{t.text}"</span>

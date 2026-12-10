@@ -30,7 +30,9 @@ export default function Rise() {
               data-testid={`button-shift-${s.id}`}
               className={cn(
                 "rounded-2xl border p-5 text-left transition-all duration-300",
-                on ? "bg-secondary border-secondary-foreground/25 shadow-sm" : "bg-card/70 border-card-border hover:bg-card hover:-translate-y-0.5",
+                on
+                  ? "bg-secondary border-secondary-foreground/30 text-secondary-foreground shadow-sm"
+                  : "theme-card theme-card-interactive border-card-border/80 text-card-foreground hover:-translate-y-0.5",
               )}
             >
               <span className="text-[11px] uppercase tracking-[0.18em] text-accent-foreground">{s.moment}</span>
@@ -41,12 +43,12 @@ export default function Rise() {
       </div>
 
       {option.care_note && (
-        <div className="mt-6 rounded-2xl border-l-4 border-primary/50 bg-muted/70 p-5 text-sm leading-relaxed" data-testid="text-care-note">
+        <div className="mt-6 rounded-2xl border-l-4 border-primary/60 theme-card p-5 text-sm leading-relaxed text-card-foreground" data-testid="text-care-note">
           {option.care_note}
         </div>
       )}
 
-      <div className="mt-6 rounded-2xl border border-card-border bg-card/60">
+      <div className="mt-6 rounded-2xl border border-card-border/80 theme-card text-card-foreground">
         <button onClick={() => setIdeasOpen((o) => !o)} className="w-full flex items-center justify-between p-5 font-medium" data-testid="button-toggle-ideas">
           Practical ideas
           <ChevronDown className={cn("h-4 w-4 transition-transform duration-300", ideasOpen && "rotate-180")} />

@@ -118,10 +118,10 @@ export default function Realign() {
 
       {isLoading && (
         <div
-          className="mt-8 rounded-3xl border border-card-border bg-card/85 p-6 sm:p-8 girih"
+          className="mt-8 rounded-3xl border border-card-border/80 theme-card p-6 sm:p-8 girih"
           data-testid="card-quran-loading"
         >
-          <div className="space-y-3">
+          <div className="relative z-10 space-y-3">
             <Skeleton className="h-8 w-3/4 ml-auto" />
             <Skeleton className="h-4 w-full" />
             <Skeleton className="h-4 w-2/3" />
@@ -131,59 +131,61 @@ export default function Realign() {
 
       {!isLoading && data && (
         <div
-          className="mt-8 rounded-3xl border border-card-border bg-card/85 p-6 sm:p-8 girih"
+          className="mt-8 rounded-3xl border border-card-border/80 theme-card p-6 sm:p-8 girih"
           data-testid="card-quran"
         >
-          {data.arabic && (
-            <p
-              translate="no"
-              dir="rtl"
-              lang="ar"
-              className="arabic text-2xl sm:text-3xl text-right"
-              data-testid="text-arabic"
-            >
-              {data.arabic}
-            </p>
-          )}
-          {data.translation_text && (
-            <p
-              className="mt-5 font-display text-lg leading-relaxed"
-              data-testid="text-translation"
-            >
-              {data.translation_text}
-            </p>
-          )}
-          <div className="mt-4 flex flex-wrap items-center justify-between gap-4">
-            <div className="text-sm text-muted-foreground space-y-0.5">
-              {data.reference && (
-                <p data-testid="text-reference">Quran {data.reference}</p>
-              )}
-              {data.translation_name && (
-                <p data-testid="text-translation-name">
-                  {data.translation_name}
-                </p>
+          <div className="relative z-10">
+            {data.arabic && (
+              <p
+                translate="no"
+                dir="rtl"
+                lang="ar"
+                className="arabic text-2xl sm:text-3xl text-right text-card-foreground"
+                data-testid="text-arabic"
+              >
+                {data.arabic}
+              </p>
+            )}
+            {data.translation_text && (
+              <p
+                className="mt-5 font-display text-lg leading-relaxed text-card-foreground"
+                data-testid="text-translation"
+              >
+                {data.translation_text}
+              </p>
+            )}
+            <div className="mt-4 flex flex-wrap items-center justify-between gap-4">
+              <div className="text-sm text-muted-foreground space-y-0.5">
+                {data.reference && (
+                  <p data-testid="text-reference">Quran {data.reference}</p>
+                )}
+                {data.translation_name && (
+                  <p data-testid="text-translation-name">
+                    {data.translation_name}
+                  </p>
+                )}
+              </div>
+              {data.audio_url && (
+                <button
+                  type="button"
+                  onClick={togglePlay}
+                  data-testid="button-play-recitation"
+                  className="inline-flex items-center gap-2 rounded-full border border-border theme-input px-4 py-2 text-sm text-foreground transition hover:opacity-90"
+                >
+                  {isPlaying ? (
+                    <>
+                      <Pause className="h-4 w-4" />
+                      Pause recitation
+                    </>
+                  ) : (
+                    <>
+                      <Play className="h-4 w-4" />
+                      Play recitation
+                    </>
+                  )}
+                </button>
               )}
             </div>
-            {data.audio_url && (
-              <button
-                type="button"
-                onClick={togglePlay}
-                data-testid="button-play-recitation"
-                className="inline-flex items-center gap-2 rounded-full border border-border bg-background/80 px-4 py-2 text-sm text-foreground transition hover:bg-background"
-              >
-                {isPlaying ? (
-                  <>
-                    <Pause className="h-4 w-4" />
-                    Pause recitation
-                  </>
-                ) : (
-                  <>
-                    <Play className="h-4 w-4" />
-                    Play recitation
-                  </>
-                )}
-              </button>
-            )}
           </div>
         </div>
       )}
@@ -217,14 +219,18 @@ export default function Realign() {
           <motion.div
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
-            className="fixed inset-0 z-40 flex flex-col items-center justify-center bg-background/90 backdrop-blur-sm"
+            style={{ backgroundColor: "var(--watering-overlay)" }}
+            className="fixed inset-0 z-40 flex flex-col items-center justify-center backdrop-blur-sm"
           >
             <div className="relative">
               {[0, 1, 2, 3, 4].map((i) => (
                 <motion.span
                   key={i}
-                  className="absolute h-2 w-1.5 rounded-full bg-[#8fb8c4]"
-                  style={{ left: 50 + i * 8 }}
+                  className="absolute h-2 w-1.5 rounded-full"
+                  style={{
+                    left: 50 + i * 8,
+                    backgroundColor: "var(--water-drop-color)",
+                  }}
                   initial={{ y: -40, opacity: 0 }}
                   animate={{ y: 60, opacity: [0, 1, 0] }}
                   transition={{ duration: 1.1, delay: i * 0.18, repeat: 1 }}
@@ -243,7 +249,7 @@ export default function Realign() {
                 animate={{ opacity: 1 }}
                 transition={{ delay: 1.3, duration: 0.9 }}
               >
-                <div className="bg-background">
+                <div style={{ backgroundColor: "var(--watering-overlay)" }}>
                   <Plant
                     id={journeyId}
                     stage={2}
@@ -254,7 +260,7 @@ export default function Realign() {
                 </div>
               </motion.div>
             </div>
-            <p className="mt-6 font-display text-xl italic">
+            <p className="mt-6 font-display text-xl italic text-foreground">
               Your bud is opening
             </p>
           </motion.div>

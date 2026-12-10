@@ -46,7 +46,7 @@ function FeltDifferentCard({
     <motion.div
       initial={{ opacity: 0, y: 12 }}
       animate={{ opacity: 1, y: 0 }}
-      className="mx-auto max-w-xl rounded-3xl border border-card-border bg-card/95 p-6 flex gap-5 items-start shadow-[0_16px_40px_-24px_rgba(32,58,64,0.28)]"
+      className="mx-auto max-w-xl rounded-3xl border border-card-border/80 theme-card p-6 flex gap-5 items-start"
       data-testid="card-felt-different-prompt"
     >
       <div className="shrink-0">
@@ -177,7 +177,7 @@ export default function Home() {
           <motion.p
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
-            transition={{ duration: 1, delay: 0.35 }}
+            transition={{ duration: 0.6, delay: 0.12 }}
             className="text-lg max-w-xl mx-auto leading-relaxed"
             data-testid="text-hero-subtitle"
           >
@@ -191,7 +191,7 @@ export default function Home() {
             transition={{ duration: 0.5, delay: 0.2 }}
             onClick={scrollToOptions}
             data-testid="button-lets-begin"
-            className="rounded-full bg-primary text-primary-foreground px-9 py-4 text-base font-medium shadow-[0_14px_40px_-14px_rgba(20,50,55,.7)] transition hover:-translate-y-0.5"
+            className="rounded-full bg-primary text-primary-foreground px-9 py-4 text-base font-medium theme-primary-btn transition hover:-translate-y-0.5"
           >
             Let's begin
           </motion.button>
@@ -240,16 +240,16 @@ export default function Home() {
                   navigate(`/journey/${j.journey_id}/recognise`);
                 }}
                 data-testid={`button-option-${o.option_id}`}
-                className="group relative overflow-hidden rounded-[1.75rem] border border-card-border bg-card/85 p-4 sm:p-6 text-left min-h-[146px] sm:min-h-[176px] flex flex-col justify-between transition-all duration-500 hover:bg-card hover:shadow-[0_20px_40px_-24px_rgba(90,60,40,.42)]"
+                className="group relative overflow-hidden rounded-[1.75rem] border border-card-border/75 theme-card theme-card-interactive p-4 sm:p-6 text-left min-h-[146px] sm:min-h-[176px] flex flex-col justify-between transition-all duration-500"
               >
                 <div className="absolute -right-5 -bottom-7 opacity-45 transition-all duration-700 group-hover:opacity-85 group-hover:-translate-y-1.5">
                   <Plant id={o.option_id} stage={1} size={86} sway={false} />
                 </div>
-                <div className="absolute inset-0 girih opacity-55 pointer-events-none" />
-                <span className="relative text-[10px] uppercase tracking-[0.2em] text-accent-foreground/80">
+                <div className="absolute inset-0 girih opacity-70 pointer-events-none" />
+                <span className="relative text-[10px] uppercase tracking-[0.2em] text-accent-foreground">
                   {o.group}
                 </span>
-                <span className="relative mt-5 pr-8 font-display text-[1rem] sm:text-xl leading-snug">
+                <span className="relative mt-5 pr-8 font-display text-[1rem] sm:text-xl leading-snug text-card-foreground">
                   {o.title}
                 </span>
               </motion.button>
@@ -269,7 +269,7 @@ export default function Home() {
       </section>
 
       <AlertDialog open={confirmOpen} onOpenChange={setConfirmOpen}>
-        <AlertDialogContent className="rounded-3xl bg-card">
+        <AlertDialogContent className="rounded-3xl border border-card-border theme-card text-card-foreground">
           <AlertDialogHeader>
             <AlertDialogTitle className="font-display font-normal text-2xl">
               Clear your garden?
