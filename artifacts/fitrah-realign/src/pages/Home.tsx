@@ -135,8 +135,6 @@ export default function Home() {
     );
   }, []);
 
-  const showReturningView = isStagePreview || returning || journeys.length > 0;
-
   const gardenPlants = useMemo(() => {
     if (isStagePreview) return PREVIEW_STAGE_PLANTS;
     return mapJourneysToGardenPlants(journeys, navigate, getResumeRoute);
@@ -149,67 +147,56 @@ export default function Home() {
 
   return (
     <div className="-mt-[60px]">
-      {showReturningView ? (
-        <GardenScene
-          plants={gardenPlants}
-          heading={
-            <motion.h1
-              initial={{ opacity: 0, y: 14 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.8 }}
-              className="font-display text-[2.25rem] sm:text-5xl font-light leading-[1.12]"
-              data-testid="text-welcome-back"
-            >
-              How is your heart today?
-            </motion.h1>
-          }
-          subheading={
-            isStagePreview ? (
-              <p className="text-sm opacity-85">
-                Previewing stage 1, stage 2, and stage 3 plants side by side.
-              </p>
-            ) : undefined
-          }
-        />
-      ) : (
-        <GardenScene
-          plants={[]}
-          heading={
-            <motion.h1
-              initial={{ opacity: 0, y: 18 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.9, delay: 0.08 }}
-              className="font-display text-[2.3rem] leading-[1.08] sm:text-6xl font-light"
-            >
-              Your Ramadan isn't behind.
-              <span className="block italic">Find what's yours today.</span>
-            </motion.h1>
-          }
-          subheading={
+      <GardenScene
+        plants={gardenPlants}
+        eyebrow={
+          returning || isStagePreview ? (
             <motion.p
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
-              transition={{ duration: 0.9, delay: 0.25 }}
-              className="text-base sm:text-lg max-w-xl mx-auto leading-relaxed"
-              data-testid="text-hero-subtitle"
+              transition={{ duration: 1.2 }}
+              className="font-display italic text-lg"
+              data-testid="text-welcome-back"
             >
-              A space to put the to-do list down and pick your heart up.
+              Welcome back. How is your heart today?
             </motion.p>
-          }
-          action={
-            <motion.button
-              initial={{ opacity: 0, y: 10 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.5, delay: 0.3 }}
-              onClick={scrollToOptions}
-              data-testid="button-lets-begin"
-              className="rounded-full bg-primary text-primary-foreground px-9 py-4 text-base font-medium shadow-[0_14px_40px_-14px_rgba(20,50,55,.7)] transition hover:-translate-y-0.5"
-            >
-              Let's begin
-            </motion.button>
-          }
-        />
-      )}
+          ) : undefined
+        }
+        heading={
+          <motion.h1
+            initial={{ opacity: 0, y: 20 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 1, delay: 0.1 }}
+            className="font-display text-[2.6rem] leading-[1.05] sm:text-6xl font-light"
+          >
+            Your Ramadan isn't behind.
+            <span className="block italic">Find what's yours today.</span>
+          </motion.h1>
+        }
+        subheading={
+          <motion.p
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            transition={{ duration: 1, delay: 0.35 }}
+            className="text-lg max-w-xl mx-auto leading-relaxed"
+            data-testid="text-hero-subtitle"
+          >
+            A space to put the to-do list down and pick your heart up.
+          </motion.p>
+        }
+        action={
+          <motion.button
+            initial={{ opacity: 0, y: 10 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.5, delay: 0.2 }}
+            onClick={scrollToOptions}
+            data-testid="button-lets-begin"
+            className="rounded-full bg-primary text-primary-foreground px-9 py-4 text-base font-medium shadow-[0_14px_40px_-14px_rgba(20,50,55,.7)] transition hover:-translate-y-0.5"
+          >
+            Let's begin
+          </motion.button>
+        }
+      />
 
       {feltJourney && (
         <div className="px-5 -mt-6 relative z-10 mb-8">

@@ -139,12 +139,14 @@ export interface GardenPlantItem {
  */
 export function GardenScene({
   plants,
+  eyebrow,
   heading,
   subheading,
   action,
   period: forcedPeriod,
 }: {
   plants: GardenPlantItem[];
+  eyebrow?: React.ReactNode;
   heading: React.ReactNode;
   subheading?: React.ReactNode;
   action?: React.ReactNode;
@@ -321,11 +323,14 @@ export function GardenScene({
       {/* Foreground content: sky header + plants rooted in the ground strip */}
       <div className="relative z-10 pt-[92px] sm:pt-[108px]">
         <div className="mx-auto max-w-3xl px-5 text-center">
+          {eyebrow && (
+            <div className={cn("mb-3", theme.subTextClass)}>{eyebrow}</div>
+          )}
           <div className={theme.textClass}>{heading}</div>
           {subheading && (
-            <div className={cn("mt-4", theme.subTextClass)}>{subheading}</div>
+            <div className={cn("mt-5", theme.subTextClass)}>{subheading}</div>
           )}
-          {action && <div className="mt-7">{action}</div>}
+          {action && <div className="mt-8">{action}</div>}
         </div>
 
         {/* Soil bed with plants (or empty-state glowing seed) */}

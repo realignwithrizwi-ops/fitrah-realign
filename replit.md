@@ -34,5 +34,5 @@ A private, calm reflection web app for Muslim women in Ramadan built around the 
 
 ## User preferences
 
-- Home opens with a warm welcome, "Ramadan plans? Beautiful. Ramadan reality?", and one clear "Let's talk" button leading into the 2-column garden of attractive option cards.
+- Home opens with a warm welcome ("Welcome back. How is your heart today?" for returning visitors, "Your Ramadan isn't behind. Find what's yours today.", "A space to put the to-do list down and pick your heart up."), one clear "Let's begin" button, and the illustrated Heart Garden leading into the 2-column garden of attractive option cards.
 - Realign displays a calm neutral placeholder panel until Quran references and production credentials are confirmed.
