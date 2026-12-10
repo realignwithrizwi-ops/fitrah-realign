@@ -7,8 +7,6 @@
  */
 
 export type GetRealignVerseParams = {
-  /** Stable option_id for one of the nine Fitrah Realign options */
-  option?: string;
-  /** Development-only direct verse reference (e.g. 2:186), disabled in production and deployments */
-  reference?: string;
+  /** Verse reference key (e.g. 67:2) from the chosen Release thought */
+  reference: string;
 };

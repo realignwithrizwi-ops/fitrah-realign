@@ -6,6 +6,7 @@ export interface FeelingOption {
 export interface ThoughtOption {
   id: string;
   text: string;
+  verse: string;
 }
 
 export interface ShiftOption {
@@ -62,14 +63,17 @@ export const REFLECTION_OPTIONS: ReflectionOptionContent[] = [
       {
         id: "t1",
         text: "If I'm in the kitchen all day, am I even making the most of Ramadan?",
+        verse: "16:97",
       },
       {
         id: "t2",
         text: "Everyone else gets time for worship, but I barely get a moment.",
+        verse: "17:19",
       },
       {
         id: "t3",
         text: "I should be able to manage everything without feeling exhausted.",
+        verse: "4:28",
       },
     ],
     question:
@@ -134,14 +138,17 @@ export const REFLECTION_OPTIONS: ReflectionOptionContent[] = [
       {
         id: "t1",
         text: "I give so much to work that I have nothing left for Allah.",
+        verse: "28:77",
       },
       {
         id: "t2",
         text: "When I'm tired, my worship doesn't feel meaningful.",
+        verse: "64:16",
       },
       {
         id: "t3",
         text: "I'll make more time for worship when the weekend comes.",
+        verse: "57:16",
       },
     ],
     question:
@@ -209,14 +216,17 @@ export const REFLECTION_OPTIONS: ReflectionOptionContent[] = [
       {
         id: "t1",
         text: "If I can't do as much worship as others, I'm falling behind.",
+        verse: "73:20",
       },
       {
         id: "t2",
         text: "I should push through my tiredness instead of slowing down.",
+        verse: "2:195",
       },
       {
         id: "t3",
         text: "If my body or health limits me, I'm missing out on Ramadan.",
+        verse: "48:17",
       },
     ],
     question:
@@ -281,14 +291,17 @@ export const REFLECTION_OPTIONS: ReflectionOptionContent[] = [
       {
         id: "t1",
         text: "I've lost the Ramadan I used to have before becoming a mother.",
+        verse: "25:74",
       },
       {
         id: "t2",
         text: "I can't focus on worship with the children constantly needing me.",
+        verse: "31:14",
       },
       {
         id: "t3",
         text: "Other mothers seem to manage motherhood and Ramadan better than I do.",
+        verse: "20:131",
       },
     ],
     question:
@@ -353,14 +366,17 @@ export const REFLECTION_OPTIONS: ReflectionOptionContent[] = [
       {
         id: "t1",
         text: "Everyone seems to be finishing the Quran, except me.",
+        verse: "47:24",
       },
       {
         id: "t2",
         text: "My Ramadan doesn't feel as meaningful as theirs.",
+        verse: "49:13",
       },
       {
         id: "t3",
         text: "If I'm not doing what others are doing, I'm falling behind.",
+        verse: "6:164",
       },
     ],
     question:
@@ -424,14 +440,17 @@ export const REFLECTION_OPTIONS: ReflectionOptionContent[] = [
       {
         id: "t1",
         text: "I'm missing the best days of Ramadan.",
+        verse: "97:5",
       },
       {
         id: "t2",
         text: "Everyone else is worshipping, while I have to sit this out.",
+        verse: "9:92",
       },
       {
         id: "t3",
         text: "If I can't pray or fast, I'm not doing enough for Allah.",
+        verse: "2:152",
       },
     ],
     question:
@@ -496,14 +515,17 @@ export const REFLECTION_OPTIONS: ReflectionOptionContent[] = [
       {
         id: "t1",
         text: "Everyone else seems to have family around them.",
+        verse: "2:186",
       },
       {
         id: "t2",
         text: "Ramadan is meant to feel warm, but I'm not experiencing that.",
+        verse: "94:6",
       },
       {
         id: "t3",
         text: "I feel like I'm the only one going through this.",
+        verse: "50:16",
       },
     ],
     question:
@@ -568,14 +590,17 @@ export const REFLECTION_OPTIONS: ReflectionOptionContent[] = [
       {
         id: "t1",
         text: "If I don't make the most of these nights, my whole Ramadan is wasted.",
+        verse: "99:7",
       },
       {
         id: "t2",
         text: "I'm too tired to give these nights the attention they deserve.",
+        verse: "97:3",
       },
       {
         id: "t3",
         text: "I don't know what to do beyond my usual worship.",
+        verse: "7:55",
       },
     ],
     question:
@@ -640,14 +665,17 @@ export const REFLECTION_OPTIONS: ReflectionOptionContent[] = [
       {
         id: "t1",
         text: "I'm praying, but my heart doesn't feel present.",
+        verse: "20:14",
       },
       {
         id: "t2",
         text: "I don't feel connected to Allah the way I wish I did.",
+        verse: "39:53",
       },
       {
         id: "t3",
         text: "I need to do more worship to feel that connection.",
+        verse: "67:2",
       },
     ],
     question:

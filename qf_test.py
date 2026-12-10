@@ -34,3 +34,14 @@ elif cmd == "verse":
         q["audio"] = sys.argv[5]
     print(json.dumps(get(f"/content/api/v4/verses/by_key/{key}?" + urllib.parse.urlencode(q)),
                      indent=2, ensure_ascii=False))
+elif cmd == "fallbacks":
+    out = {}
+    for key in sys.argv[2].split(","):
+        v = get(f"/content/api/v4/verses/by_key/{key}?" + urllib.parse.urlencode(
+            {"translations": "85", "fields": "text_uthmani"}))["verse"]
+        out[key] = {"arabic": v["text_uthmani"],
+                    "translation_name": "M.A.S. Abdel Haleem",
+                    "translation_text": v["translations"][0]["text"]}
+    print(json.dumps(out, indent=2, ensure_ascii=False))
+else:
+    print("Unknown command:", cmd)

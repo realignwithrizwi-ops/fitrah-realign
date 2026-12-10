@@ -10,8 +10,8 @@ servers:
 tags:
   - name: health
     description: Health operations
-  - name: quran
-    description: Server-side Quran Foundation Content API proxy
+  - name: realign
+    description: Server-side Quran Foundation Content API proxy for Realign
 paths:
   /healthz:
     get:
@@ -26,38 +26,19 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/HealthStatus"
-  /quran/status:
-    get:
-      operationId: getQuranApiStatus
-      tags: [quran]
-      summary: Get Quran Foundation Content API integration status
-      description: Returns whether live Quran Foundation Content API credentials and references are active, without exposing any secrets.
-      responses:
-        "200":
-          description: Integration status
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/QuranApiStatus"
   /realign/verse:
     get:
       operationId: getRealignVerse
-      tags: [quran]
+      tags: [realign]
       summary: Get Quran verse, translation, and optional recitation audio for Realign
-      description: Returns the verse for the given option from quran_references.json (404 when null), or for a direct reference in development-only mode (disabled in production and deployments).
+      description: Returns the Quran verse, M.A.S. Abdel Haleem translation, and optional recitation audio URL for a curated verse reference, falling back to fallbacks.json if the Quran Foundation API fails or times out.
       parameters:
-        - name: option
-          in: query
-          required: false
-          schema:
-            type: string
-          description: Stable option_id for one of the nine Fitrah Realign options
         - name: reference
           in: query
-          required: false
+          required: true
           schema:
             type: string
-          description: Development-only direct verse reference (e.g. 2:186), disabled in production and deployments
+          description: Verse reference key (e.g. 67:2) from the chosen Release thought
       responses:
         "200":
           description: Verse payload
@@ -66,33 +47,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/RealignVerse"
         "404":
-          description: No reference configured for this option or reference unavailable
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ErrorResponse"
-  /quran/{optionId}:
-    get:
-      operationId: getQuranReflection
-      tags: [quran]
-      summary: Get Quran reflection data for an option
-      description: Returns the confirmed Quran verse, translation, and tafsir for the given option via the Quran Foundation Content API, falling back to saved copy if unavailable, or a pending confirmation state before references and credentials are confirmed.
-      parameters:
-        - name: optionId
-          in: path
-          required: true
-          schema:
-            type: string
-          description: Stable option_id for one of the nine Fitrah Realign options
-      responses:
-        "200":
-          description: Quran reflection payload
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/QuranReflection"
-        "404":
-          description: Unknown option ID
+          description: Verse reference not found or unavailable
           content:
             application/json:
               schema:
@@ -106,58 +61,6 @@ components:
           type: string
       required:
         - status
-    QuranApiStatus:
-      type: object
-      properties:
-        configured:
-          type: boolean
-        mode:
-          type: string
-          enum:
-            - pending_confirmation
-            - live
-            - fallback
-      required:
-        - configured
-        - mode
-    QuranReflection:
-      type: object
-      properties:
-        option_id:
-          type: string
-        status:
-          type: string
-          enum:
-            - pending_confirmation
-            - live
-            - fallback
-        reference:
-          type: ["string", "null"]
-        arabic_text:
-          type: ["string", "null"]
-        translation_text:
-          type: ["string", "null"]
-        translation_name:
-          type: ["string", "null"]
-        tafsir_text:
-          type: ["string", "null"]
-        tafsir_name:
-          type: ["string", "null"]
-        source_label:
-          type: ["string", "null"]
-        saved_text:
-          type: ["string", "null"]
-      required:
-        - option_id
-        - status
-        - reference
-        - arabic_text
-        - translation_text
-        - translation_name
-        - tafsir_text
-        - tafsir_name
-        - source_label
-        - saved_text
     RealignVerse:
       type: object
       properties:

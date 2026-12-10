@@ -9,50 +9,6 @@ export interface HealthStatus {
   status: string;
 }
 
-export type QuranApiStatusMode = typeof QuranApiStatusMode[keyof typeof QuranApiStatusMode];
-
-
-export const QuranApiStatusMode = {
-  pending_confirmation: 'pending_confirmation',
-  live: 'live',
-  fallback: 'fallback',
-} as const;
-
-export interface QuranApiStatus {
-  configured: boolean;
-  mode: QuranApiStatusMode;
-}
-
-export type QuranReflectionStatus = typeof QuranReflectionStatus[keyof typeof QuranReflectionStatus];
-
-
-export const QuranReflectionStatus = {
-  pending_confirmation: 'pending_confirmation',
-  live: 'live',
-  fallback: 'fallback',
-} as const;
-
-export interface QuranReflection {
-  option_id: string;
-  status: QuranReflectionStatus;
-  /** @nullable */
-  reference: string | null;
-  /** @nullable */
-  arabic_text: string | null;
-  /** @nullable */
-  translation_text: string | null;
-  /** @nullable */
-  translation_name: string | null;
-  /** @nullable */
-  tafsir_text: string | null;
-  /** @nullable */
-  tafsir_name: string | null;
-  /** @nullable */
-  source_label: string | null;
-  /** @nullable */
-  saved_text: string | null;
-}
-
 export interface RealignVerse {
   reference: string;
   arabic: string;
@@ -67,9 +23,7 @@ export interface ErrorResponse {
 }
 
 export type GetRealignVerseParams = {
-  /** Stable option_id for one of the nine Fitrah Realign options */
-  option?: string;
-  /** Development-only direct verse reference (e.g. 2:186), disabled in production and deployments */
-  reference?: string;
+  /** Verse reference key (e.g. 67:2) from the chosen Release thought */
+  reference: string;
 };
 

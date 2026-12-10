@@ -1,10 +1,6 @@
+import { existsSync, readFileSync } from "node:fs";
+import path from "node:path";
 import { logger } from "./logger";
-import {
-  QURAN_OPTION_CONFIGS,
-  type QuranOptionConfig,
-} from "../data/quranConfig";
-import quranReferences from "../data/quran_references.json";
-import quranFallbacks from "../data/quran_fallbacks.json";
 
 export const QURAN_GLOBAL_CONFIG = {
   translation_id: 85,
@@ -18,20 +14,17 @@ const REQUIRED_SCOPES =
 // Renew cached token proactively before 3600s expiry (120s safety margin)
 const TOKEN_RENEWAL_BUFFER_MS = 120 * 1000;
 const MAX_TOKEN_TTL_MS = 3600 * 1000;
+const API_TIMEOUT_MS = 8000;
 
 interface CachedToken {
   accessToken: string;
   expiresAtMs: number;
 }
 
-let cachedToken: CachedToken | null = null;
-let hasLoggedAudioStructure = false;
-
-export class QuranScopeError extends Error {
-  constructor(message: string) {
-    super(message);
-    this.name = "QuranScopeError";
-  }
+interface FallbackEntry {
+  arabic: string;
+  translation_name: string;
+  translation_text: string;
 }
 
 export interface RealignVersePayload {
@@ -42,23 +35,41 @@ export interface RealignVersePayload {
   audio_url: string | null;
 }
 
-export interface QuranReflectionPayload {
-  option_id: string;
-  status: "pending_confirmation" | "live" | "fallback";
-  reference: string | null;
-  arabic_text: string | null;
-  translation_text: string | null;
-  translation_name: string | null;
-  tafsir_text: string | null;
-  tafsir_name: string | null;
-  source_label: string | null;
-  saved_text: string | null;
+let cachedToken: CachedToken | null = null;
+let cachedFallbacks: Record<string, FallbackEntry> | null = null;
+let hasLoggedAudioStructure = false;
+
+export class QuranScopeError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "QuranScopeError";
+  }
 }
 
-interface FallbackEntry {
-  arabic: string;
-  translation_name: string;
-  translation_text: string;
+function loadFallbacks(): Record<string, FallbackEntry> {
+  if (cachedFallbacks) return cachedFallbacks;
+
+  const candidates = [
+    path.resolve(process.cwd(), "fallbacks.json"),
+    path.resolve(process.cwd(), "../../fallbacks.json"),
+  ];
+
+  for (const filePath of candidates) {
+    if (existsSync(filePath)) {
+      const raw = readFileSync(filePath, "utf-8");
+      cachedFallbacks = JSON.parse(raw) as Record<string, FallbackEntry>;
+      return cachedFallbacks;
+    }
+  }
+
+  logger.error("fallbacks.json could not be located");
+  cachedFallbacks = {};
+  return cachedFallbacks;
+}
+
+export function isKnownVerseReference(reference: string): boolean {
+  const fallbacks = loadFallbacks();
+  return Object.prototype.hasOwnProperty.call(fallbacks, reference);
 }
 
 function trimTrailingSlash(url: string): string {
@@ -91,31 +102,6 @@ function getCredentials(): {
   };
 }
 
-export function getReferenceForOption(optionId: string): string | null {
-  const map = quranReferences as Record<string, string | null>;
-  const ref = map[optionId];
-  return typeof ref === "string" && ref.trim().length > 0 ? ref.trim() : null;
-}
-
-export function getQuranIntegrationStatus(): {
-  configured: boolean;
-  mode: "pending_confirmation" | "live" | "fallback";
-} {
-  const hasCredentials = getCredentials() !== null;
-  const map = quranReferences as Record<string, string | null>;
-  const hasConfirmedOption = Object.values(map).some(
-    (ref) => typeof ref === "string" && ref.trim().length > 0,
-  );
-
-  if (!hasConfirmedOption) {
-    return { configured: hasCredentials, mode: "pending_confirmation" };
-  }
-  if (hasCredentials) {
-    return { configured: true, mode: "live" };
-  }
-  return { configured: false, mode: "fallback" };
-}
-
 /**
  * Cleans HTML tags (including footnote superscripts) from Quran translation text.
  */
@@ -131,15 +117,18 @@ export function cleanHtmlTags(raw: string): string {
     .trim();
 }
 
-function buildAudioUrl(audioBase: string, rawPath: string | null | undefined): string | null {
+function buildAudioUrl(
+  audioBase: string,
+  rawPath: string | null | undefined,
+): string | null {
   if (!rawPath || typeof rawPath !== "string") return null;
   const trimmed = rawPath.trim();
   if (!trimmed) return null;
   if (/^https?:\/\//i.test(trimmed)) return trimmed;
   if (!audioBase) return null;
   const base = trimTrailingSlash(audioBase);
-  const path = trimmed.replace(/^\/+/, "");
-  return `${base}/${path}`;
+  const cleanPath = trimmed.replace(/^\/+/, "");
+  return `${base}/${cleanPath}`;
 }
 
 async function getAccessToken(forceRefresh = false): Promise<string> {
@@ -177,6 +166,7 @@ async function getAccessToken(forceRefresh = false): Promise<string> {
       "Content-Type": "application/x-www-form-urlencoded",
     },
     body: body.toString(),
+    signal: AbortSignal.timeout(API_TIMEOUT_MS),
   });
 
   if (!response.ok) {
@@ -219,7 +209,7 @@ async function getAccessToken(forceRefresh = false): Promise<string> {
  * - On 403: stops immediately and reports the scope problem.
  * - Never logs tokens, secrets, or request headers.
  */
-async function fetchQuranApiJson<T>(path: string): Promise<T> {
+async function fetchQuranApiJson<T>(apiPath: string): Promise<T> {
   const creds = getCredentials();
   if (!creds) {
     throw new Error("Quran Foundation API credentials are not configured.");
@@ -228,7 +218,7 @@ async function fetchQuranApiJson<T>(path: string): Promise<T> {
   const apiRoot = creds.apiBaseUrl.endsWith("/content/api/v4")
     ? creds.apiBaseUrl
     : `${creds.apiBaseUrl}/content/api/v4`;
-  const url = `${apiRoot}${path}`;
+  const url = `${apiRoot}${apiPath}`;
 
   const doRequest = async (token: string) =>
     fetch(url, {
@@ -237,6 +227,7 @@ async function fetchQuranApiJson<T>(path: string): Promise<T> {
         "x-client-id": creds.clientId,
         Accept: "application/json",
       },
+      signal: AbortSignal.timeout(API_TIMEOUT_MS),
     });
 
   let token = await getAccessToken(false);
@@ -269,13 +260,14 @@ async function fetchQuranApiJson<T>(path: string): Promise<T> {
 }
 
 function getFallbackForReference(reference: string): RealignVersePayload | null {
-  const fallbacks = quranFallbacks as Record<string, FallbackEntry | undefined>;
+  const fallbacks = loadFallbacks();
   const entry = fallbacks[reference];
   if (!entry) return null;
   return {
     reference,
     arabic: entry.arabic,
-    translation_name: entry.translation_name || QURAN_GLOBAL_CONFIG.translation_name,
+    translation_name:
+      entry.translation_name || QURAN_GLOBAL_CONFIG.translation_name,
     translation_text: cleanHtmlTags(entry.translation_text),
     audio_url: null,
   };
@@ -283,11 +275,15 @@ function getFallbackForReference(reference: string): RealignVersePayload | null 
 
 /**
  * Fetches a verse (Arabic text_uthmani, translation 85, reciter 7 audio) for the Realign step.
- * Falls back to local quran_fallbacks.json (with audio_url: null) if the API fails.
+ * Uses root fallbacks.json (with audio_url: null) only if the API fails or times out.
  */
 export async function getRealignVerseByReference(
   reference: string,
 ): Promise<RealignVersePayload | null> {
+  if (!isKnownVerseReference(reference)) {
+    return null;
+  }
+
   const creds = getCredentials();
   if (!creds) {
     return getFallbackForReference(reference);
@@ -317,7 +313,10 @@ export async function getRealignVerseByReference(
 
     if (!hasLoggedAudioStructure) {
       hasLoggedAudioStructure = true;
-      logger.info({ audio: verse.audio }, "Quran Foundation verse audio structure");
+      logger.info(
+        { audio: verse.audio },
+        "Quran Foundation verse audio structure",
+      );
     }
 
     const arabic = verse.text_uthmani ?? "";
@@ -343,70 +342,8 @@ export async function getRealignVerseByReference(
         reference,
         err: err instanceof Error ? err.message : "unknown",
       },
-      "Quran Foundation Content API unavailable; checking local fallback",
+      "Quran Foundation Content API unavailable or timed out; serving fallback",
     );
     return getFallbackForReference(reference);
   }
-}
-
-function buildLegacyFallbackPayload(
-  config: QuranOptionConfig,
-): QuranReflectionPayload {
-  return {
-    option_id: config.option_id,
-    status: "fallback",
-    reference: config.reference,
-    arabic_text: config.saved_arabic_text,
-    translation_text: config.saved_text,
-    translation_name: config.translation_name,
-    tafsir_text: null,
-    tafsir_name: null,
-    source_label: config.reference
-      ? `Quran ${config.reference}${config.translation_name ? ` — ${config.translation_name}` : ""}`
-      : null,
-    saved_text: config.saved_text,
-  };
-}
-
-export async function getQuranReflectionForOption(
-  optionId: string,
-): Promise<QuranReflectionPayload | null> {
-  const config = QURAN_OPTION_CONFIGS[optionId];
-  if (!config) {
-    return null;
-  }
-
-  const ref = getReferenceForOption(optionId);
-  if (!ref) {
-    return {
-      option_id: config.option_id,
-      status: "pending_confirmation",
-      reference: null,
-      arabic_text: null,
-      translation_text: null,
-      translation_name: null,
-      tafsir_text: null,
-      tafsir_name: null,
-      source_label: null,
-      saved_text: null,
-    };
-  }
-
-  const verse = await getRealignVerseByReference(ref);
-  if (!verse) {
-    return buildLegacyFallbackPayload(config);
-  }
-
-  return {
-    option_id: config.option_id,
-    status: verse.audio_url ? "live" : "fallback",
-    reference: verse.reference,
-    arabic_text: verse.arabic,
-    translation_text: verse.translation_text,
-    translation_name: verse.translation_name,
-    tafsir_text: null,
-    tafsir_name: null,
-    source_label: `Quran ${verse.reference} — ${verse.translation_name}`,
-    saved_text: verse.translation_text,
-  };
 }

@@ -22,23 +22,23 @@ export default function Realign() {
   const { journeyId = "" } = useParams();
   const [, navigate] = useLocation();
   const { journey, option } = useJourney(journeyId);
-  const optionId = option?.option_id ?? "";
 
-  const devReference = useMemo(() => {
-    if (!import.meta.env.DEV) return null;
-    const params = new URLSearchParams(window.location.search);
-    const ref = params.get("reference")?.trim();
-    return ref && ref.length > 0 ? ref : null;
-  }, []);
+  const verseReference = useMemo(() => {
+    if (!journey || !option) return "";
+    const pickedThought = option.thoughts.find(
+      (t) => t.id === journey.thought_id,
+    );
+    return pickedThought?.verse ?? journey.quran_reference ?? "";
+  }, [journey, option]);
 
   const queryParams = useMemo(
-    () => (devReference ? { reference: devReference } : { option: optionId }),
-    [devReference, optionId],
+    () => ({ reference: verseReference }),
+    [verseReference],
   );
 
   const { data, isLoading } = useGetRealignVerse(queryParams, {
     query: {
-      enabled: Boolean(devReference || optionId),
+      enabled: Boolean(verseReference),
       retry: false,
       queryKey: getGetRealignVerseQueryKey(queryParams),
     },
@@ -98,7 +98,11 @@ export default function Realign() {
       audioRef.current.pause();
       setIsPlaying(false);
     }
-    saveRealignStep(journeyId, answer, data?.reference ?? null);
+    saveRealignStep(
+      journeyId,
+      answer,
+      data?.reference ?? (verseReference || null),
+    );
     setWatering(true);
     setTimeout(() => navigate(`/journey/${journeyId}/rise`), 2600);
   };

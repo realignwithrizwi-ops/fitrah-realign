@@ -18,22 +18,11 @@ export const HealthCheckResponse = zod.object({
 
 
 /**
- * Returns whether live Quran Foundation Content API credentials and references are active, without exposing any secrets.
- * @summary Get Quran Foundation Content API integration status
- */
-export const GetQuranApiStatusResponse = zod.object({
-  "configured": zod.boolean(),
-  "mode": zod.enum(['pending_confirmation', 'live', 'fallback'])
-})
-
-
-/**
- * Returns the verse for the given option from quran_references.json (404 when null), or for a direct reference in development-only mode (disabled in production and deployments).
+ * Returns the Quran verse, M.A.S. Abdel Haleem translation, and optional recitation audio URL for a curated verse reference, falling back to fallbacks.json if the Quran Foundation API fails or times out.
  * @summary Get Quran verse, translation, and optional recitation audio for Realign
  */
 export const GetRealignVerseQueryParams = zod.object({
-  "option": zod.coerce.string().optional().describe('Stable option_id for one of the nine Fitrah Realign options'),
-  "reference": zod.coerce.string().optional().describe('Development-only direct verse reference (e.g. 2:186), disabled in production and deployments')
+  "reference": zod.coerce.string().describe('Verse reference key (e.g. 67:2) from the chosen Release thought')
 })
 
 export const GetRealignVerseResponse = zod.object({
@@ -42,28 +31,6 @@ export const GetRealignVerseResponse = zod.object({
   "translation_name": zod.string(),
   "translation_text": zod.string(),
   "audio_url": zod.string().nullable()
-})
-
-
-/**
- * Returns the confirmed Quran verse, translation, and tafsir for the given option via the Quran Foundation Content API, falling back to saved copy if unavailable, or a pending confirmation state before references and credentials are confirmed.
- * @summary Get Quran reflection data for an option
- */
-export const GetQuranReflectionParams = zod.object({
-  "optionId": zod.coerce.string().describe('Stable option_id for one of the nine Fitrah Realign options')
-})
-
-export const GetQuranReflectionResponse = zod.object({
-  "option_id": zod.string(),
-  "status": zod.enum(['pending_confirmation', 'live', 'fallback']),
-  "reference": zod.string().nullable(),
-  "arabic_text": zod.string().nullable(),
-  "translation_text": zod.string().nullable(),
-  "translation_name": zod.string().nullable(),
-  "tafsir_text": zod.string().nullable(),
-  "tafsir_name": zod.string().nullable(),
-  "source_label": zod.string().nullable(),
-  "saved_text": zod.string().nullable()
 })
 
 

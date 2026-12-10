@@ -24,8 +24,6 @@ import type {
   ErrorResponse,
   GetRealignVerseParams,
   HealthStatus,
-  QuranApiStatus,
-  QuranReflection,
   RealignVerse
 } from './api.schemas';
 
@@ -170,121 +168,7 @@ export function useHealthCheck<TData = Awaited<ReturnType<typeof healthCheck>>, 
 
 
 
-export const getGetQuranApiStatusUrl = () => {
-
-
-
-
-  return `/api/quran/status`
-}
-
-/**
- * Returns whether live Quran Foundation Content API credentials and references are active, without exposing any secrets.
- * @summary Get Quran Foundation Content API integration status
- */
-export const getQuranApiStatus = async ( options?: Parameters<typeof customFetch>[1]): Promise<QuranApiStatus> => {
-
-  return customFetch<QuranApiStatus>(getGetQuranApiStatusUrl(),
-  {
-    ...options,
-    method: 'GET'
-
-
-  }
-);}
-
-
-
-
-
-export const getGetQuranApiStatusQueryKey = () => {
-    return [
-    `/api/quran/status`
-    ] as const;
-    }
-
-
-export const getGetQuranApiStatusQueryOptions = <TData = Awaited<ReturnType<typeof getQuranApiStatus>>, TError = ErrorType<unknown>>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getQuranApiStatus>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
-) => {
-
-const {query: queryOptions, request: requestOptions} = options ?? {};
-
-  const queryKey =  queryOptions?.queryKey ?? getGetQuranApiStatusQueryKey();
-
-
-
-    const queryFn: QueryFunction<Awaited<ReturnType<typeof getQuranApiStatus>>> = ({ signal }) => getQuranApiStatus({ signal, ...requestOptions });
-
-
-
-
-
-   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getQuranApiStatus>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
-}
-
-export type GetQuranApiStatusQueryResult = NonNullable<Awaited<ReturnType<typeof getQuranApiStatus>>>
-export type GetQuranApiStatusQueryError = ErrorType<unknown>
-
-
-/**
- * Returns whether live Quran Foundation Content API credentials and references are active, without exposing any secrets.
- * @summary Get Quran Foundation Content API integration status
- */
-export function useGetQuranApiStatus<TData = Awaited<ReturnType<typeof getQuranApiStatus>>, TError = ErrorType<unknown>>(
-  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getQuranApiStatus>>, TError, TData>> & Pick<
-        DefinedInitialDataOptions<
-          Awaited<ReturnType<typeof getQuranApiStatus>>,
-          TError,
-          Awaited<ReturnType<typeof getQuranApiStatus>>
-        > , 'initialData'
-      >, request?: SecondParameter<typeof customFetch>}
- , queryClient?: QueryClient
-  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-/**
- * Returns whether live Quran Foundation Content API credentials and references are active, without exposing any secrets.
- * @summary Get Quran Foundation Content API integration status
- */
-export function useGetQuranApiStatus<TData = Awaited<ReturnType<typeof getQuranApiStatus>>, TError = ErrorType<unknown>>(
-  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getQuranApiStatus>>, TError, TData>> & Pick<
-        UndefinedInitialDataOptions<
-          Awaited<ReturnType<typeof getQuranApiStatus>>,
-          TError,
-          Awaited<ReturnType<typeof getQuranApiStatus>>
-        > , 'initialData'
-      >, request?: SecondParameter<typeof customFetch>}
- , queryClient?: QueryClient
-  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-/**
- * Returns whether live Quran Foundation Content API credentials and references are active, without exposing any secrets.
- * @summary Get Quran Foundation Content API integration status
- */
-export function useGetQuranApiStatus<TData = Awaited<ReturnType<typeof getQuranApiStatus>>, TError = ErrorType<unknown>>(
-  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getQuranApiStatus>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
- , queryClient?: QueryClient
-  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-/**
- * Returns whether live Quran Foundation Content API credentials and references are active, without exposing any secrets.
- * @summary Get Quran Foundation Content API integration status
- */
-export function useGetQuranApiStatus<TData = Awaited<ReturnType<typeof getQuranApiStatus>>, TError = ErrorType<unknown>>(
-  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getQuranApiStatus>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
- , queryClient?: QueryClient
- ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
-
-  const queryOptions = getGetQuranApiStatusQueryOptions(options)
-
-  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
-
-  return withQueryKey(query, queryOptions.queryKey);
-}
-
-
-
-
-
-
-
-export const getGetRealignVerseUrl = (params?: GetRealignVerseParams,) => {
+export const getGetRealignVerseUrl = (params: GetRealignVerseParams,) => {
   const normalizedParams = new URLSearchParams();
 
   Object.entries(params || {}).forEach(([key, value]) => {
@@ -300,10 +184,10 @@ export const getGetRealignVerseUrl = (params?: GetRealignVerseParams,) => {
 }
 
 /**
- * Returns the verse for the given option from quran_references.json (404 when null), or for a direct reference in development-only mode (disabled in production and deployments).
+ * Returns the Quran verse, M.A.S. Abdel Haleem translation, and optional recitation audio URL for a curated verse reference, falling back to fallbacks.json if the Quran Foundation API fails or times out.
  * @summary Get Quran verse, translation, and optional recitation audio for Realign
  */
-export const getRealignVerse = async (params?: GetRealignVerseParams, options?: Parameters<typeof customFetch>[1]): Promise<RealignVerse> => {
+export const getRealignVerse = async (params: GetRealignVerseParams, options?: Parameters<typeof customFetch>[1]): Promise<RealignVerse> => {
 
   return customFetch<RealignVerse>(getGetRealignVerseUrl(params),
   {
@@ -325,7 +209,7 @@ export const getGetRealignVerseQueryKey = (params?: GetRealignVerseParams,) => {
     }
 
 
-export const getGetRealignVerseQueryOptions = <TData = Awaited<ReturnType<typeof getRealignVerse>>, TError = ErrorType<ErrorResponse>>(params?: GetRealignVerseParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getRealignVerse>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+export const getGetRealignVerseQueryOptions = <TData = Awaited<ReturnType<typeof getRealignVerse>>, TError = ErrorType<ErrorResponse>>(params: GetRealignVerseParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getRealignVerse>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
 ) => {
 
 const {query: queryOptions, request: requestOptions} = options ?? {};
@@ -348,11 +232,11 @@ export type GetRealignVerseQueryError = ErrorType<ErrorResponse>
 
 
 /**
- * Returns the verse for the given option from quran_references.json (404 when null), or for a direct reference in development-only mode (disabled in production and deployments).
+ * Returns the Quran verse, M.A.S. Abdel Haleem translation, and optional recitation audio URL for a curated verse reference, falling back to fallbacks.json if the Quran Foundation API fails or times out.
  * @summary Get Quran verse, translation, and optional recitation audio for Realign
  */
 export function useGetRealignVerse<TData = Awaited<ReturnType<typeof getRealignVerse>>, TError = ErrorType<ErrorResponse>>(
- params: undefined |  GetRealignVerseParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getRealignVerse>>, TError, TData>> & Pick<
+ params: GetRealignVerseParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getRealignVerse>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
           Awaited<ReturnType<typeof getRealignVerse>>,
           TError,
@@ -362,11 +246,11 @@ export function useGetRealignVerse<TData = Awaited<ReturnType<typeof getRealignV
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 /**
- * Returns the verse for the given option from quran_references.json (404 when null), or for a direct reference in development-only mode (disabled in production and deployments).
+ * Returns the Quran verse, M.A.S. Abdel Haleem translation, and optional recitation audio URL for a curated verse reference, falling back to fallbacks.json if the Quran Foundation API fails or times out.
  * @summary Get Quran verse, translation, and optional recitation audio for Realign
  */
 export function useGetRealignVerse<TData = Awaited<ReturnType<typeof getRealignVerse>>, TError = ErrorType<ErrorResponse>>(
- params?: GetRealignVerseParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getRealignVerse>>, TError, TData>> & Pick<
+ params: GetRealignVerseParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getRealignVerse>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
           Awaited<ReturnType<typeof getRealignVerse>>,
           TError,
@@ -376,137 +260,23 @@ export function useGetRealignVerse<TData = Awaited<ReturnType<typeof getRealignV
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 /**
- * Returns the verse for the given option from quran_references.json (404 when null), or for a direct reference in development-only mode (disabled in production and deployments).
+ * Returns the Quran verse, M.A.S. Abdel Haleem translation, and optional recitation audio URL for a curated verse reference, falling back to fallbacks.json if the Quran Foundation API fails or times out.
  * @summary Get Quran verse, translation, and optional recitation audio for Realign
  */
 export function useGetRealignVerse<TData = Awaited<ReturnType<typeof getRealignVerse>>, TError = ErrorType<ErrorResponse>>(
- params?: GetRealignVerseParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getRealignVerse>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ params: GetRealignVerseParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getRealignVerse>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 /**
- * Returns the verse for the given option from quran_references.json (404 when null), or for a direct reference in development-only mode (disabled in production and deployments).
+ * Returns the Quran verse, M.A.S. Abdel Haleem translation, and optional recitation audio URL for a curated verse reference, falling back to fallbacks.json if the Quran Foundation API fails or times out.
  * @summary Get Quran verse, translation, and optional recitation audio for Realign
  */
 export function useGetRealignVerse<TData = Awaited<ReturnType<typeof getRealignVerse>>, TError = ErrorType<ErrorResponse>>(
- params?: GetRealignVerseParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getRealignVerse>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ params: GetRealignVerseParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getRealignVerse>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
 
   const queryOptions = getGetRealignVerseQueryOptions(params,options)
-
-  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
-
-  return withQueryKey(query, queryOptions.queryKey);
-}
-
-
-
-
-
-
-
-export const getGetQuranReflectionUrl = (optionId: string,) => {
-
-
-
-
-  return `/api/quran/${optionId}`
-}
-
-/**
- * Returns the confirmed Quran verse, translation, and tafsir for the given option via the Quran Foundation Content API, falling back to saved copy if unavailable, or a pending confirmation state before references and credentials are confirmed.
- * @summary Get Quran reflection data for an option
- */
-export const getQuranReflection = async (optionId: string, options?: Parameters<typeof customFetch>[1]): Promise<QuranReflection> => {
-
-  return customFetch<QuranReflection>(getGetQuranReflectionUrl(optionId),
-  {
-    ...options,
-    method: 'GET'
-
-
-  }
-);}
-
-
-
-
-
-export const getGetQuranReflectionQueryKey = (optionId: string,) => {
-    return [
-    `/api/quran/${optionId}`
-    ] as const;
-    }
-
-
-export const getGetQuranReflectionQueryOptions = <TData = Awaited<ReturnType<typeof getQuranReflection>>, TError = ErrorType<ErrorResponse>>(optionId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getQuranReflection>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
-) => {
-
-const {query: queryOptions, request: requestOptions} = options ?? {};
-
-  const queryKey =  queryOptions?.queryKey ?? getGetQuranReflectionQueryKey(optionId);
-
-
-
-    const queryFn: QueryFunction<Awaited<ReturnType<typeof getQuranReflection>>> = ({ signal }) => getQuranReflection(optionId, { signal, ...requestOptions });
-
-
-
-
-
-   return  { queryKey, queryFn, enabled: optionId !== null && optionId !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getQuranReflection>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
-}
-
-export type GetQuranReflectionQueryResult = NonNullable<Awaited<ReturnType<typeof getQuranReflection>>>
-export type GetQuranReflectionQueryError = ErrorType<ErrorResponse>
-
-
-/**
- * Returns the confirmed Quran verse, translation, and tafsir for the given option via the Quran Foundation Content API, falling back to saved copy if unavailable, or a pending confirmation state before references and credentials are confirmed.
- * @summary Get Quran reflection data for an option
- */
-export function useGetQuranReflection<TData = Awaited<ReturnType<typeof getQuranReflection>>, TError = ErrorType<ErrorResponse>>(
- optionId: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getQuranReflection>>, TError, TData>> & Pick<
-        DefinedInitialDataOptions<
-          Awaited<ReturnType<typeof getQuranReflection>>,
-          TError,
-          Awaited<ReturnType<typeof getQuranReflection>>
-        > , 'initialData'
-      >, request?: SecondParameter<typeof customFetch>}
- , queryClient?: QueryClient
-  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-/**
- * Returns the confirmed Quran verse, translation, and tafsir for the given option via the Quran Foundation Content API, falling back to saved copy if unavailable, or a pending confirmation state before references and credentials are confirmed.
- * @summary Get Quran reflection data for an option
- */
-export function useGetQuranReflection<TData = Awaited<ReturnType<typeof getQuranReflection>>, TError = ErrorType<ErrorResponse>>(
- optionId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getQuranReflection>>, TError, TData>> & Pick<
-        UndefinedInitialDataOptions<
-          Awaited<ReturnType<typeof getQuranReflection>>,
-          TError,
-          Awaited<ReturnType<typeof getQuranReflection>>
-        > , 'initialData'
-      >, request?: SecondParameter<typeof customFetch>}
- , queryClient?: QueryClient
-  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-/**
- * Returns the confirmed Quran verse, translation, and tafsir for the given option via the Quran Foundation Content API, falling back to saved copy if unavailable, or a pending confirmation state before references and credentials are confirmed.
- * @summary Get Quran reflection data for an option
- */
-export function useGetQuranReflection<TData = Awaited<ReturnType<typeof getQuranReflection>>, TError = ErrorType<ErrorResponse>>(
- optionId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getQuranReflection>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
- , queryClient?: QueryClient
-  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-/**
- * Returns the confirmed Quran verse, translation, and tafsir for the given option via the Quran Foundation Content API, falling back to saved copy if unavailable, or a pending confirmation state before references and credentials are confirmed.
- * @summary Get Quran reflection data for an option
- */
-export function useGetQuranReflection<TData = Awaited<ReturnType<typeof getQuranReflection>>, TError = ErrorType<ErrorResponse>>(
- optionId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getQuranReflection>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
- , queryClient?: QueryClient
- ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
-
-  const queryOptions = getGetQuranReflectionQueryOptions(optionId,options)
 
   const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
 

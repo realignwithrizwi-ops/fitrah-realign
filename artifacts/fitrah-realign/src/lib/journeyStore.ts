@@ -136,6 +136,7 @@ export function saveRecogniseStep(
 
 /**
  * Step 2: Release (completes Stage 1 bud)
+ * Saves the chosen thought and stores its verse key in quran_reference.
  */
 export function saveReleaseStep(
   journeyId: string,
@@ -144,10 +145,13 @@ export function saveReleaseStep(
 ): JourneyRecord | null {
   return updateJourneyInternal(journeyId, (current) => {
     if (current.plant_stage === 3) return current;
+    const option = getOptionById(current.option_id);
+    const selectedThought = option?.thoughts.find((t) => t.id === thoughtId);
     return {
       ...current,
       thought_id: thoughtId,
       question_answer: questionAnswer.trim(),
+      quran_reference: selectedThought?.verse ?? current.quran_reference,
       plant_stage: current.plant_stage < 1 ? 1 : current.plant_stage,
     };
   });
