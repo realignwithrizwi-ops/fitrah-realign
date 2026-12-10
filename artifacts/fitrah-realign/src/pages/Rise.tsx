@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useLocation, useParams } from "wouter";
 import { AnimatePresence, motion } from "framer-motion";
-import { selectShift } from "@/lib/journeyStore";
+import { loadJourneys, selectShift } from "@/lib/journeyStore";
 import {
   MissingJourney,
   PrimaryButton,
@@ -11,6 +11,7 @@ import {
 import { cn } from "@/lib/utils";
 
 export const HIGHLIGHT_JOURNEY_SESSION_KEY = "fitrah_highlight_journey_id";
+export const JUST_PLANTED_SESSION_KEY = "fitrah_just_planted_info";
 
 export default function Rise() {
   const { journeyId = "" } = useParams();
@@ -120,10 +121,15 @@ export default function Rise() {
           disabled={!shift}
           onClick={() => {
             selectShift(journeyId, shift!);
+            const isFirstPlant = loadJourneys().length <= 1;
             try {
               window.sessionStorage.setItem(
                 HIGHLIGHT_JOURNEY_SESSION_KEY,
                 journeyId,
+              );
+              window.sessionStorage.setItem(
+                JUST_PLANTED_SESSION_KEY,
+                JSON.stringify({ journeyId, isFirstPlant }),
               );
             } catch {
               // ignore storage errors

@@ -23,6 +23,7 @@ interface PlantSheetProps {
   journey: JourneyRecord | null;
   onClose: () => void;
   onUpdated: () => void;
+  onBloomed?: (journeyId: string) => void;
 }
 
 /**
@@ -30,7 +31,12 @@ interface PlantSheetProps {
  * Bottom sheet on mobile (<640px), centred card on desktop (>=640px).
  * Follows the active time-of-day theme.
  */
-export function PlantSheet({ journey, onClose, onUpdated }: PlantSheetProps) {
+export function PlantSheet({
+  journey,
+  onClose,
+  onUpdated,
+  onBloomed,
+}: PlantSheetProps) {
   const [, navigate] = useLocation();
   const prefersReduced = Boolean(useReducedMotion());
   const option = journey ? getOptionById(journey.option_id) : undefined;
@@ -62,13 +68,15 @@ export function PlantSheet({ journey, onClose, onUpdated }: PlantSheetProps) {
 
   const [felt, setFelt] = useState(journey?.felt_different_answer ?? "");
   const [feltSaved, setFeltSaved] = useState(false);
+  const [earlyCheckinOpen, setEarlyCheckinOpen] = useState(false);
   const [isPlaying, setIsPlaying] = useState(false);
   const audioRef = useRef<HTMLAudioElement | null>(null);
 
-  // Sync editable textarea when switching between plants
+  // Sync editable textarea and early-checkin toggle when switching between plants
   useEffect(() => {
     setFelt(journey?.felt_different_answer ?? "");
     setFeltSaved(false);
+    setEarlyCheckinOpen(false);
   }, [journey?.journey_id, journey?.felt_different_answer]);
 
   // Stop audio on close or verse change
@@ -374,43 +382,63 @@ export function PlantSheet({ journey, onClose, onUpdated }: PlantSheetProps) {
                     </p>
                   </div>
 
-                  {/* Stage 2 waiting shift actions */}
+                  {/* Stage 2 waiting/not_yet: quiet link to open the three answers early */}
                   {!unfinished && !grown && !exhausted && (
-                    <div className="grid gap-2.5 sm:grid-cols-3">
-                      <button
-                        type="button"
-                        onClick={() => {
-                          markShiftTried(journey.journey_id);
-                          onUpdated();
-                        }}
-                        className="rounded-full bg-primary text-primary-foreground py-3 text-sm font-medium theme-primary-btn transition hover:-translate-y-0.5 cursor-pointer"
-                        data-testid="button-tried"
-                      >
-                        I tried it
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          markShiftNotYet(journey.journey_id);
-                          onUpdated();
-                          onClose();
-                        }}
-                        className="rounded-full border border-input theme-card theme-card-interactive text-card-foreground py-3 text-sm transition cursor-pointer"
-                        data-testid="button-not-yet"
-                      >
-                        Not yet
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          markShiftDidntWork(journey.journey_id);
-                          onUpdated();
-                        }}
-                        className="rounded-full border border-input theme-card theme-card-interactive text-card-foreground py-3 text-sm transition cursor-pointer"
-                        data-testid="button-didnt-work"
-                      >
-                        It didn't work for me
-                      </button>
+                    <div>
+                      {!earlyCheckinOpen ? (
+                        <button
+                          type="button"
+                          onClick={() => setEarlyCheckinOpen(true)}
+                          data-testid="button-already-tried"
+                          className="text-xs sm:text-sm text-muted-foreground underline underline-offset-4 decoration-current/45 hover:text-foreground transition cursor-pointer"
+                        >
+                          I've already tried it
+                        </button>
+                      ) : (
+                        <div
+                          className="grid gap-2.5 sm:grid-cols-3 pt-1"
+                          data-testid="plant-sheet-early-answers"
+                        >
+                          <button
+                            type="button"
+                            onClick={() => {
+                              markShiftTried(journey.journey_id);
+                              setEarlyCheckinOpen(false);
+                              onUpdated();
+                              onBloomed?.(journey.journey_id);
+                            }}
+                            className="rounded-full bg-primary text-primary-foreground py-3 text-sm font-medium theme-primary-btn transition hover:-translate-y-0.5 cursor-pointer"
+                            data-testid="button-tried"
+                          >
+                            I tried it
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              markShiftNotYet(journey.journey_id);
+                              setEarlyCheckinOpen(false);
+                              onUpdated();
+                              onClose();
+                            }}
+                            className="rounded-full border border-input theme-card theme-card-interactive text-card-foreground py-3 text-sm transition cursor-pointer"
+                            data-testid="button-not-yet"
+                          >
+                            Not yet
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              markShiftDidntWork(journey.journey_id);
+                              setEarlyCheckinOpen(false);
+                              onUpdated();
+                            }}
+                            className="rounded-full border border-input theme-card theme-card-interactive text-card-foreground py-3 text-sm transition cursor-pointer"
+                            data-testid="button-didnt-work"
+                          >
+                            It didn't work for me
+                          </button>
+                        </div>
+                      )}
                     </div>
                   )}
                 </div>

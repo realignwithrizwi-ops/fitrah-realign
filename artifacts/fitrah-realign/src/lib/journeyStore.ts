@@ -23,6 +23,8 @@ export interface JourneyRecord {
   quran_reference: string | null;
   water_answer: string;
   current_shift_id: string | null;
+  shift_chosen_at: string | null;
+  next_checkin_at: string | null;
   shift_history: ShiftHistoryEntry[];
   status: JourneyStatus;
   plant_stage: PlantStage;
@@ -36,10 +38,16 @@ export interface JourneyRecord {
 const STORAGE_KEY = "fitrah_realign_journeys_v1";
 const LAST_VISIT_KEY = "fitrah_realign_last_visit_v1";
 const SESSION_PROMPT_SHOWN_KEY = "fitrah_realign_felt_diff_shown_session";
+const SESSION_CHECKIN_SHOWN_KEY = "fitrah_realign_checkin_shown_session";
 const SESSION_VISIT_RECORDED_KEY = "fitrah_realign_visit_recorded_session";
+const TWENTY_FOUR_HOURS_MS = 24 * 60 * 60 * 1000;
 
 function safeNowIso(): string {
   return new Date().toISOString();
+}
+
+function plus24HoursIso(fromMs = Date.now()): string {
+  return new Date(fromMs + TWENTY_FOUR_HOURS_MS).toISOString();
 }
 
 function generateJourneyId(): string {
@@ -94,6 +102,8 @@ export function createJourney(optionId: string): JourneyRecord {
     quran_reference: null,
     water_answer: "",
     current_shift_id: null,
+    shift_chosen_at: null,
+    next_checkin_at: null,
     shift_history: [],
     status: "waiting",
     plant_stage: 1,
@@ -187,18 +197,21 @@ export function saveRealignStep(
 
 /**
  * Step 4: Rise — chooses one small shift.
- * Per Foundation: plant does NOT grow when picking a shift; it stays at Stage 2
- * with status "waiting" until she says "I tried it".
+ * Plant stays at Stage 2 (watered) with status "waiting" until she says "I tried it".
+ * Saves shift_chosen_at = now and next_checkin_at = now + 24 hours.
  */
 export function selectShift(
   journeyId: string,
   shiftId: string,
 ): JourneyRecord | null {
+  const nowMs = Date.now();
   return updateJourneyInternal(journeyId, (current) => {
     if (current.plant_stage === 3) return current;
     return {
       ...current,
       current_shift_id: shiftId,
+      shift_chosen_at: new Date(nowMs).toISOString(),
+      next_checkin_at: plus24HoursIso(nowMs),
       status: "waiting",
       plant_stage: 2,
     };
@@ -208,7 +221,7 @@ export function selectShift(
 /**
  * Return-visit action: "I tried it"
  * Grows the plant to Stage 3 (small flowering plant), locks original reflection read-only,
- * and records tried_at so the next visit can show the optional "What felt different?" question.
+ * clears next_checkin_at, and records tried_at.
  */
 export function markShiftTried(journeyId: string): JourneyRecord | null {
   return updateJourneyInternal(journeyId, (current) => {
@@ -218,13 +231,14 @@ export function markShiftTried(journeyId: string): JourneyRecord | null {
       status: "tried",
       plant_stage: 3,
       tried_at: safeNowIso(),
+      next_checkin_at: null,
     };
   });
 }
 
 /**
  * Return-visit action: "Not yet"
- * Leaves the plant as it is, with no message and no reminder.
+ * Leaves the plant at Stage 2 and sets next_checkin_at = now + 24 hours.
  */
 export function markShiftNotYet(journeyId: string): JourneyRecord | null {
   return updateJourneyInternal(journeyId, (current) => {
@@ -232,6 +246,7 @@ export function markShiftNotYet(journeyId: string): JourneyRecord | null {
     return {
       ...current,
       status: "not_yet",
+      next_checkin_at: plus24HoursIso(),
     };
   });
 }
@@ -239,14 +254,16 @@ export function markShiftNotYet(journeyId: string): JourneyRecord | null {
 /**
  * Return-visit action: "It didn't work for me"
  * Records current shift in shift_history with outcome "didnt_work".
- * Offers a remaining untried shift from the same option if one exists (status returns to "waiting").
- * If no shifts are left, status stays "didnt_work" and current_shift_id becomes null.
+ * Offers a remaining untried shift from the same option if one exists (status returns to "waiting",
+ * with fresh shift_chosen_at and next_checkin_at = now + 24h).
+ * If no shifts are left, status stays "didnt_work", current_shift_id becomes null, and next_checkin_at becomes null.
  */
 export function markShiftDidntWork(journeyId: string): {
   journey: JourneyRecord | null;
   hasMoreShifts: boolean;
 } {
   let hasMoreShifts = false;
+  const nowMs = Date.now();
   const updated = updateJourneyInternal(journeyId, (current) => {
     if (current.plant_stage === 3 || !current.current_shift_id) return current;
 
@@ -270,6 +287,8 @@ export function markShiftDidntWork(journeyId: string): {
         ...current,
         shift_history: nextHistory,
         current_shift_id: nextShift.id,
+        shift_chosen_at: new Date(nowMs).toISOString(),
+        next_checkin_at: plus24HoursIso(nowMs),
         status: "waiting",
       };
     }
@@ -279,6 +298,7 @@ export function markShiftDidntWork(journeyId: string): {
       ...current,
       shift_history: nextHistory,
       current_shift_id: null,
+      next_checkin_at: null,
       status: "didnt_work",
     };
   });
@@ -363,6 +383,58 @@ export function markFeltDifferentShownThisVisit(): void {
 }
 
 /**
+ * Returns the oldest due plant (status "waiting" or "not_yet", stage 2, with a chosen shift)
+ * where now >= next_checkin_at. At most one check-in card per app open (sessionStorage).
+ * When forceNow is true (dev-only ?checkin=now), bypasses the 24h wait and session guard.
+ */
+export function getNextDueCheckinJourney(
+  forceNow = false,
+): JourneyRecord | null {
+  if (!forceNow) {
+    try {
+      if (window.sessionStorage.getItem(SESSION_CHECKIN_SHOWN_KEY) === "1") {
+        return null;
+      }
+    } catch {
+      // ignore
+    }
+  }
+
+  const nowMs = Date.now();
+  const journeys = loadJourneys();
+
+  const due = journeys
+    .filter((j) => {
+      if (j.plant_stage !== 2) return false;
+      if (j.status !== "waiting" && j.status !== "not_yet") return false;
+      if (!j.current_shift_id) return false;
+      if (forceNow) return true;
+      if (!j.next_checkin_at) return false;
+      const dueMs = new Date(j.next_checkin_at).getTime();
+      return Number.isFinite(dueMs) && nowMs >= dueMs;
+    })
+    .sort((a, b) => {
+      const ta = a.next_checkin_at
+        ? new Date(a.next_checkin_at).getTime()
+        : new Date(a.created_at).getTime();
+      const tb = b.next_checkin_at
+        ? new Date(b.next_checkin_at).getTime()
+        : new Date(b.created_at).getTime();
+      return ta - tb; // oldest due plant first
+    });
+
+  return due[0] ?? null;
+}
+
+export function markCheckinShownThisVisit(): void {
+  try {
+    window.sessionStorage.setItem(SESSION_CHECKIN_SHOWN_KEY, "1");
+  } catch {
+    // ignore
+  }
+}
+
+/**
  * Visit tracking for "Welcome back. How is your heart today?" after any gap.
  */
 let cachedPreviousVisit: string | null | undefined = undefined;
@@ -423,6 +495,7 @@ export function deleteAllJourneyData(): void {
     window.localStorage.removeItem(STORAGE_KEY);
     window.localStorage.removeItem(LAST_VISIT_KEY);
     window.sessionStorage.removeItem(SESSION_PROMPT_SHOWN_KEY);
+    window.sessionStorage.removeItem(SESSION_CHECKIN_SHOWN_KEY);
     window.sessionStorage.removeItem(SESSION_VISIT_RECORDED_KEY);
     cachedPreviousVisit = null;
     notifyJourneysChanged();

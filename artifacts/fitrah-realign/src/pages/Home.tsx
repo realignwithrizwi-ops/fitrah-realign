@@ -1,13 +1,18 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useLocation } from "wouter";
-import { motion } from "framer-motion";
+import { AnimatePresence, motion } from "framer-motion";
 import {
   createJourney,
   deleteAllJourneyData,
+  getNextDueCheckinJourney,
   getNextFeltDifferentJourney,
   isReturningVisitor,
   loadJourneys,
+  markCheckinShownThisVisit,
   markFeltDifferentShownThisVisit,
+  markShiftDidntWork,
+  markShiftNotYet,
+  markShiftTried,
   saveFeltDifferentAnswer,
   skipFeltDifferentPrompt,
   type JourneyRecord,
@@ -20,7 +25,10 @@ import {
   type GardenPlantItem,
 } from "@/components/GardenScene";
 import { PlantSheet } from "@/components/PlantSheet";
-import { HIGHLIGHT_JOURNEY_SESSION_KEY } from "@/pages/Rise";
+import {
+  HIGHLIGHT_JOURNEY_SESSION_KEY,
+  JUST_PLANTED_SESSION_KEY,
+} from "@/pages/Rise";
 import { textareaCls } from "@/components/Journey";
 import {
   AlertDialog,
@@ -33,6 +41,154 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { cn } from "@/lib/utils";
+
+function CheckinCard({
+  journey,
+  onTried,
+  onNotYet,
+  onDidntWork,
+  onDismiss,
+}: {
+  journey: JourneyRecord;
+  onTried: (updated: JourneyRecord | null) => void;
+  onNotYet: () => void;
+  onDidntWork: (result: { journey: JourneyRecord | null; hasMoreShifts: boolean }) => void;
+  onDismiss: () => void;
+}) {
+  const option = getOptionById(journey.option_id);
+  const shift = option?.shifts.find((s) => s.id === journey.current_shift_id);
+  const [afterDidntWork, setAfterDidntWork] = useState<{
+    hasMore: boolean;
+    nextShift?: { moment: string; text: string };
+  } | null>(null);
+
+  if (!option) return null;
+
+  return (
+    <motion.div
+      initial={{ opacity: 0, y: 12 }}
+      animate={{ opacity: 1, y: 0 }}
+      exit={{ opacity: 0, y: -8 }}
+      transition={{ duration: 0.45 }}
+      className="mx-auto max-w-xl rounded-3xl border border-card-border/80 theme-card text-card-foreground p-6 sm:p-7 shadow-lg"
+      data-testid="card-checkin-prompt"
+    >
+      <div className="flex gap-4 items-start">
+        <div className="shrink-0">
+          <Plant id={journey.journey_id} stage={journey.plant_stage} size={64} />
+        </div>
+        <div className="flex-1 min-w-0">
+          <p className="text-xs italic text-accent-foreground font-display">
+            {option.title}
+          </p>
+
+          {!afterDidntWork ? (
+            <>
+              <p
+                className="mt-1 font-display text-xl sm:text-2xl leading-snug text-foreground"
+                data-testid="text-checkin-heading"
+              >
+                Welcome back. Did you get a chance to try it?
+              </p>
+              {shift && (
+                <div className="mt-3 rounded-2xl bg-secondary/75 text-secondary-foreground px-4 py-3">
+                  <p className="text-[11px] uppercase tracking-[0.18em] text-secondary-foreground/75">
+                    {shift.moment}
+                  </p>
+                  <p className="mt-1 text-sm leading-relaxed">{shift.text}</p>
+                </div>
+              )}
+              <div className="mt-4 grid gap-2.5 sm:grid-cols-3">
+                <button
+                  type="button"
+                  onClick={() => {
+                    const updated = markShiftTried(journey.journey_id);
+                    onTried(updated);
+                  }}
+                  className="rounded-full bg-primary text-primary-foreground py-2.5 px-4 text-sm font-medium theme-primary-btn transition hover:-translate-y-0.5 cursor-pointer"
+                  data-testid="button-checkin-tried"
+                >
+                  I tried it
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    markShiftNotYet(journey.journey_id);
+                    onNotYet();
+                  }}
+                  className="rounded-full border border-input theme-card theme-card-interactive text-card-foreground py-2.5 px-4 text-sm transition cursor-pointer"
+                  data-testid="button-checkin-not-yet"
+                >
+                  Not yet
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const res = markShiftDidntWork(journey.journey_id);
+                    const nextShift = res.journey?.current_shift_id
+                      ? option.shifts.find(
+                          (s) => s.id === res.journey?.current_shift_id,
+                        )
+                      : undefined;
+                    setAfterDidntWork({
+                      hasMore: res.hasMoreShifts,
+                      nextShift,
+                    });
+                    onDidntWork(res);
+                  }}
+                  className="rounded-full border border-input theme-card theme-card-interactive text-card-foreground py-2.5 px-4 text-sm transition cursor-pointer"
+                  data-testid="button-checkin-didnt-work"
+                >
+                  It didn't work for me
+                </button>
+              </div>
+            </>
+          ) : afterDidntWork.hasMore && afterDidntWork.nextShift ? (
+            <div data-testid="card-checkin-next-shift">
+              <p className="mt-1 font-display text-xl text-foreground">
+                Here is another small shift to try
+              </p>
+              <div className="mt-3 rounded-2xl bg-secondary/75 text-secondary-foreground px-4 py-3">
+                <p className="text-[11px] uppercase tracking-[0.18em] text-secondary-foreground/75">
+                  {afterDidntWork.nextShift.moment}
+                </p>
+                <p className="mt-1 text-sm leading-relaxed">
+                  {afterDidntWork.nextShift.text}
+                </p>
+              </div>
+              <div className="mt-4">
+                <button
+                  type="button"
+                  onClick={onDismiss}
+                  className="rounded-full bg-primary text-primary-foreground px-5 py-2 text-sm font-medium theme-primary-btn cursor-pointer"
+                  data-testid="button-checkin-dismiss"
+                >
+                  Okay
+                </button>
+              </div>
+            </div>
+          ) : (
+            <div data-testid="card-checkin-exhausted">
+              <p className="mt-2 font-display text-lg text-foreground leading-snug">
+                These may not fit today. Whenever you're ready.
+              </p>
+              <div className="mt-4">
+                <button
+                  type="button"
+                  onClick={onDismiss}
+                  className="rounded-full border border-input theme-card px-5 py-2 text-sm text-card-foreground cursor-pointer"
+                  data-testid="button-checkin-dismiss"
+                >
+                  Close
+                </button>
+              </div>
+            </div>
+          )}
+        </div>
+      </div>
+    </motion.div>
+  );
+}
 
 function FeltDifferentCard({
   journey,
@@ -125,6 +281,8 @@ const DEV_SAMPLE_SHEET_JOURNEY: JourneyRecord = {
   quran_reference: "16:97",
   water_answer: "Feeding my family with care is also a quiet act of worship.",
   current_shift_id: "s1",
+  shift_chosen_at: new Date().toISOString(),
+  next_checkin_at: null,
   shift_history: [],
   status: "tried",
   plant_stage: 3,
@@ -139,11 +297,55 @@ export default function Home() {
   const [, navigate] = useLocation();
   const [journeys, setJourneys] = useState(() => loadJourneys());
   const returning = useMemo(() => isReturningVisitor(), []);
+
+  // Read any just-planted info from Rise before evaluating check-ins
+  const [justPlanted] = useState<{
+    journeyId: string;
+    isFirstPlant: boolean;
+  } | null>(() => {
+    if (typeof window === "undefined") return null;
+    try {
+      const raw = window.sessionStorage.getItem(JUST_PLANTED_SESSION_KEY);
+      if (raw) {
+        window.sessionStorage.removeItem(JUST_PLANTED_SESSION_KEY);
+        return JSON.parse(raw) as { journeyId: string; isFirstPlant: boolean };
+      }
+    } catch {
+      // ignore
+    }
+    return null;
+  });
+
+  const [gardenNotice, setGardenNotice] = useState<string | null>(() => {
+    if (!justPlanted) return null;
+    return justPlanted.isFirstPlant
+      ? "Your first bud is planted."
+      : "Your flower is growing. Try your shift, and tomorrow we'll see what blooms.";
+  });
+
+  const forceCheckinNow = useMemo(() => {
+    if (!import.meta.env.DEV || typeof window === "undefined") return false;
+    return (
+      new URLSearchParams(window.location.search).get("checkin") === "now"
+    );
+  }, []);
+
+  const [checkinJourney, setCheckinJourney] = useState<JourneyRecord | null>(
+    () => {
+      if (justPlanted) return null;
+      const due = getNextDueCheckinJourney(forceCheckinNow);
+      if (due && !forceCheckinNow) markCheckinShownThisVisit();
+      return due;
+    },
+  );
+
   const [feltJourney, setFeltJourney] = useState<JourneyRecord | null>(() => {
+    if (justPlanted || checkinJourney) return null;
     const j = getNextFeltDifferentJourney();
     if (j) markFeltDifferentShownThisVisit();
     return j;
   });
+
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [focused, setFocused] = useState(false);
   const [selectedJourneyId, setSelectedJourneyId] = useState<string | null>(
@@ -171,6 +373,30 @@ export default function Home() {
   });
   const optionsRef = useRef<HTMLDivElement>(null);
   const options = getPublishedOptions();
+
+  // Gentle fading post-Rise message sequence
+  useEffect(() => {
+    if (!justPlanted) return;
+    if (justPlanted.isFirstPlant) {
+      const t1 = setTimeout(() => {
+        setGardenNotice(
+          "Your flower is growing. Try your shift, and tomorrow we'll see what blooms.",
+        );
+      }, 2600);
+      const t2 = setTimeout(() => {
+        setGardenNotice(null);
+      }, 8200);
+      return () => {
+        clearTimeout(t1);
+        clearTimeout(t2);
+      };
+    } else {
+      const t = setTimeout(() => {
+        setGardenNotice(null);
+      }, 5600);
+      return () => clearTimeout(t);
+    }
+  }, [justPlanted]);
 
   const isStagePreview = useMemo(() => {
     if (!import.meta.env.DEV) return false;
@@ -277,7 +503,51 @@ export default function Home() {
         }
       />
 
-      {feltJourney && (
+      <AnimatePresence mode="wait">
+        {gardenNotice && (
+          <motion.p
+            key={gardenNotice}
+            initial={{ opacity: 0, y: 4 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -4 }}
+            transition={{ duration: 0.7 }}
+            className="mx-auto max-w-xl px-5 pt-4 text-center text-sm font-display italic text-muted-foreground"
+            data-testid="text-garden-notice"
+          >
+            {gardenNotice}
+          </motion.p>
+        )}
+      </AnimatePresence>
+
+      <AnimatePresence>
+        {checkinJourney && (
+          <div className="px-5 -mt-6 relative z-10 mb-8">
+            <CheckinCard
+              journey={checkinJourney}
+              onTried={(updated) => {
+                setJourneys(loadJourneys());
+                setCheckinJourney(null);
+                if (updated) {
+                  setHighlightedId(updated.journey_id);
+                  setFeltJourney(updated);
+                }
+              }}
+              onNotYet={() => {
+                setJourneys(loadJourneys());
+                setCheckinJourney(null);
+              }}
+              onDidntWork={() => {
+                setJourneys(loadJourneys());
+              }}
+              onDismiss={() => {
+                setCheckinJourney(null);
+              }}
+            />
+          </div>
+        )}
+      </AnimatePresence>
+
+      {!checkinJourney && feltJourney && (
         <div className="px-5 -mt-6 relative z-10 mb-8">
           <FeltDifferentCard
             journey={feltJourney}
@@ -351,6 +621,7 @@ export default function Home() {
         journey={selectedJourney}
         onClose={() => setSelectedJourneyId(null)}
         onUpdated={() => setJourneys(loadJourneys())}
+        onBloomed={(id) => setHighlightedId(id)}
       />
 
       <AlertDialog open={confirmOpen} onOpenChange={setConfirmOpen}>
