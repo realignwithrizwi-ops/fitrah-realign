@@ -31,7 +31,11 @@ export default function Realign() {
     );
   }, [journey, option]);
 
-  const verseReference = pickedThought?.verse ?? journey?.quran_reference ?? "";
+  const verseReference =
+    pickedThought?.verse ??
+    journey?.quran_reference ??
+    option?.thoughts[0]?.verse ??
+    "";
   const realignPrompt = pickedThought?.realign_prompt ?? option?.realign_prompt ?? "";
 
   const queryParams = useMemo(
@@ -40,9 +44,10 @@ export default function Realign() {
   );
 
   const { data, isLoading } = useGetRealignVerse(queryParams, {
+    request: { cache: "no-store" },
     query: {
       enabled: Boolean(verseReference),
-      retry: false,
+      retry: 2,
       queryKey: getGetRealignVerseQueryKey(queryParams),
     },
   });

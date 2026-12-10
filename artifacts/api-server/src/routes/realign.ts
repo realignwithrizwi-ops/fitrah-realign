@@ -30,6 +30,7 @@ router.get("/realign/verse", async (req, res) => {
   }
 
   const payload = GetRealignVerseResponse.parse(verse);
+  res.set("Cache-Control", "no-store");
   res.json(payload);
 });
 

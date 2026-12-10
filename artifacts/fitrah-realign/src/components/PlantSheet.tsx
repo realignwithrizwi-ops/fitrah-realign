@@ -58,9 +58,10 @@ export function PlantSheet({
   const { data: verseData, isLoading: verseLoading } = useGetRealignVerse(
     queryParams,
     {
+      request: { cache: "no-store" },
       query: {
         enabled: Boolean(journey && verseReference),
-        retry: false,
+        retry: 2,
         queryKey: getGetRealignVerseQueryKey(queryParams),
       },
     },
