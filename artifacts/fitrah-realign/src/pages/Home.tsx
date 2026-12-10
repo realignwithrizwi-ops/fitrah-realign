@@ -25,6 +25,7 @@ import {
   type GardenPlantItem,
 } from "@/components/GardenScene";
 import { PlantSheet } from "@/components/PlantSheet";
+import { NotYetFlow } from "@/components/NotYetFlow";
 import {
   HIGHLIGHT_JOURNEY_SESSION_KEY,
   JUST_PLANTED_SESSION_KEY,
@@ -57,6 +58,7 @@ function CheckinCard({
 }) {
   const option = getOptionById(journey.option_id);
   const shift = option?.shifts.find((s) => s.id === journey.current_shift_id);
+  const [notYetFlowOpen, setNotYetFlowOpen] = useState(false);
   const [afterDidntWork, setAfterDidntWork] = useState<{
     hasMore: boolean;
     nextShift?: { moment: string; text: string };
@@ -82,7 +84,16 @@ function CheckinCard({
             {option.title}
           </p>
 
-          {!afterDidntWork ? (
+          {notYetFlowOpen ? (
+            <div className="mt-2">
+              <NotYetFlow
+                onComplete={(reasons) => {
+                  markShiftNotYet(journey.journey_id, reasons);
+                  onNotYet();
+                }}
+              />
+            </div>
+          ) : !afterDidntWork ? (
             <>
               <p
                 className="mt-1 font-display text-xl sm:text-2xl leading-snug text-foreground"
@@ -105,17 +116,14 @@ function CheckinCard({
                     const updated = markShiftTried(journey.journey_id);
                     onTried(updated);
                   }}
-                  className="rounded-full bg-primary text-primary-foreground py-2.5 px-4 text-sm font-medium theme-primary-btn transition hover:-translate-y-0.5 cursor-pointer"
+                  className="rounded-full border border-input theme-card theme-card-interactive text-card-foreground py-2.5 px-4 text-sm transition cursor-pointer"
                   data-testid="button-checkin-tried"
                 >
                   I tried it
                 </button>
                 <button
                   type="button"
-                  onClick={() => {
-                    markShiftNotYet(journey.journey_id);
-                    onNotYet();
-                  }}
+                  onClick={() => setNotYetFlowOpen(true)}
                   className="rounded-full border border-input theme-card theme-card-interactive text-card-foreground py-2.5 px-4 text-sm transition cursor-pointer"
                   data-testid="button-checkin-not-yet"
                 >
@@ -283,6 +291,7 @@ const DEV_SAMPLE_SHEET_JOURNEY: JourneyRecord = {
   current_shift_id: "s1",
   shift_chosen_at: new Date().toISOString(),
   next_checkin_at: null,
+  not_yet_reasons: [],
   shift_history: [],
   status: "tried",
   plant_stage: 3,
@@ -374,28 +383,65 @@ export default function Home() {
   const optionsRef = useRef<HTMLDivElement>(null);
   const options = getPublishedOptions();
 
-  // Gentle fading post-Rise message sequence
+  // Gentle fading post-Rise message (~12s), paused while touching or scrolling
   useEffect(() => {
     if (!justPlanted) return;
-    if (justPlanted.isFirstPlant) {
-      const t1 = setTimeout(() => {
-        setGardenNotice(
-          "Your flower is growing. Try your shift, and tomorrow we'll see what blooms.",
-        );
-      }, 2600);
-      const t2 = setTimeout(() => {
-        setGardenNotice(null);
-      }, 8200);
-      return () => {
-        clearTimeout(t1);
-        clearTimeout(t2);
-      };
-    } else {
-      const t = setTimeout(() => {
-        setGardenNotice(null);
-      }, 5600);
-      return () => clearTimeout(t);
-    }
+    const GROWING_LINE =
+      "Your flower is growing. Try your shift, and tomorrow we'll see what blooms.";
+    let phase: "first" | "growing" = justPlanted.isFirstPlant
+      ? "first"
+      : "growing";
+    let remainingMs = phase === "first" ? 2800 : 12000;
+    let isTouching = false;
+    let lastActivityAt = 0;
+
+    const onTouchStart = () => {
+      isTouching = true;
+      lastActivityAt = Date.now();
+    };
+    const onTouchEnd = () => {
+      isTouching = false;
+      lastActivityAt = Date.now();
+    };
+    const onScroll = () => {
+      lastActivityAt = Date.now();
+    };
+
+    window.addEventListener("touchstart", onTouchStart, { passive: true });
+    window.addEventListener("touchmove", onTouchStart, { passive: true });
+    window.addEventListener("touchend", onTouchEnd, { passive: true });
+    window.addEventListener("touchcancel", onTouchEnd, { passive: true });
+    window.addEventListener("pointerdown", onTouchStart, { passive: true });
+    window.addEventListener("pointerup", onTouchEnd, { passive: true });
+    window.addEventListener("scroll", onScroll, { passive: true });
+
+    const interval = window.setInterval(() => {
+      const recentlyActive = isTouching || Date.now() - lastActivityAt < 1500;
+      if (recentlyActive) return;
+
+      remainingMs -= 250;
+      if (remainingMs <= 0) {
+        if (phase === "first") {
+          phase = "growing";
+          remainingMs = 12000;
+          setGardenNotice(GROWING_LINE);
+        } else {
+          setGardenNotice(null);
+          window.clearInterval(interval);
+        }
+      }
+    }, 250);
+
+    return () => {
+      window.clearInterval(interval);
+      window.removeEventListener("touchstart", onTouchStart);
+      window.removeEventListener("touchmove", onTouchStart);
+      window.removeEventListener("touchend", onTouchEnd);
+      window.removeEventListener("touchcancel", onTouchEnd);
+      window.removeEventListener("pointerdown", onTouchStart);
+      window.removeEventListener("pointerup", onTouchEnd);
+      window.removeEventListener("scroll", onScroll);
+    };
   }, [justPlanted]);
 
   const isStagePreview = useMemo(() => {

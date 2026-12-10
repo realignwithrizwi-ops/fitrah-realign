@@ -16,6 +16,7 @@ import {
 } from "@/lib/journeyStore";
 import { getOptionById } from "@/data/content";
 import { PrimaryButton, textareaCls } from "@/components/Journey";
+import { NotYetFlow } from "@/components/NotYetFlow";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
 
@@ -69,15 +70,15 @@ export function PlantSheet({
 
   const [felt, setFelt] = useState(journey?.felt_different_answer ?? "");
   const [feltSaved, setFeltSaved] = useState(false);
-  const [earlyCheckinOpen, setEarlyCheckinOpen] = useState(false);
+  const [notYetFlowOpen, setNotYetFlowOpen] = useState(false);
   const [isPlaying, setIsPlaying] = useState(false);
   const audioRef = useRef<HTMLAudioElement | null>(null);
 
-  // Sync editable textarea and early-checkin toggle when switching between plants
+  // Sync editable textarea and not-yet sub-flow when switching between plants
   useEffect(() => {
     setFelt(journey?.felt_different_answer ?? "");
     setFeltSaved(false);
-    setEarlyCheckinOpen(false);
+    setNotYetFlowOpen(false);
   }, [journey?.journey_id, journey?.felt_different_answer]);
 
   // Stop audio on close or verse change
@@ -383,61 +384,76 @@ export function PlantSheet({
                     </p>
                   </div>
 
-                  {/* Stage 2 waiting/not_yet: quiet link to open the three answers early */}
+                  {/* Stage 2 waiting/not_yet: quiet heading + three calm options + permanent check-in note */}
                   {!unfinished && !grown && !exhausted && (
-                    <div>
-                      {!earlyCheckinOpen ? (
-                        <button
-                          type="button"
-                          onClick={() => setEarlyCheckinOpen(true)}
-                          data-testid="button-already-tried"
-                          className="text-xs sm:text-sm text-muted-foreground underline underline-offset-4 decoration-current/45 hover:text-foreground transition cursor-pointer"
-                        >
-                          I've already tried it
-                        </button>
-                      ) : (
-                        <div
-                          className="grid gap-2.5 sm:grid-cols-3 pt-1"
-                          data-testid="plant-sheet-early-answers"
-                        >
-                          <button
-                            type="button"
-                            onClick={() => {
-                              markShiftTried(journey.journey_id);
-                              setEarlyCheckinOpen(false);
-                              onUpdated();
-                              onBloomed?.(journey.journey_id);
-                            }}
-                            className="rounded-full bg-primary text-primary-foreground py-3 text-sm font-medium theme-primary-btn transition hover:-translate-y-0.5 cursor-pointer"
-                            data-testid="button-tried"
+                    <div className="space-y-3 pt-1">
+                      {!notYetFlowOpen ? (
+                        <>
+                          <div className="flex items-baseline justify-between gap-3">
+                            <p
+                              className="text-xs sm:text-sm font-display italic text-muted-foreground"
+                              data-testid="text-how-is-it-going"
+                            >
+                              How is it going?
+                            </p>
+                            <p
+                              className="text-xs text-muted-foreground/85"
+                              data-testid="text-checkin-status-note"
+                            >
+                              {journey.next_checkin_at &&
+                              Date.now() >=
+                                new Date(journey.next_checkin_at).getTime()
+                                ? "Ready to check in"
+                                : "Check in tomorrow"}
+                            </p>
+                          </div>
+                          <div
+                            className="grid gap-2.5 sm:grid-cols-3"
+                            data-testid="plant-sheet-checkin-answers"
                           >
-                            I tried it
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => {
-                              markShiftNotYet(journey.journey_id);
-                              setEarlyCheckinOpen(false);
+                            <button
+                              type="button"
+                              onClick={() => {
+                                markShiftTried(journey.journey_id);
+                                onUpdated();
+                                onBloomed?.(journey.journey_id);
+                              }}
+                              className="rounded-full border border-input theme-card theme-card-interactive text-card-foreground py-2.5 px-4 text-sm transition cursor-pointer"
+                              data-testid="button-tried"
+                            >
+                              I tried it
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setNotYetFlowOpen(true)}
+                              className="rounded-full border border-input theme-card theme-card-interactive text-card-foreground py-2.5 px-4 text-sm transition cursor-pointer"
+                              data-testid="button-not-yet"
+                            >
+                              Not yet
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                markShiftDidntWork(journey.journey_id);
+                                onUpdated();
+                              }}
+                              className="rounded-full border border-input theme-card theme-card-interactive text-card-foreground py-2.5 px-4 text-sm transition cursor-pointer"
+                              data-testid="button-didnt-work"
+                            >
+                              It didn't work for me
+                            </button>
+                          </div>
+                        </>
+                      ) : (
+                        <div className="rounded-2xl border border-card-border/75 bg-muted/45 p-4 sm:p-5">
+                          <NotYetFlow
+                            onComplete={(reasons) => {
+                              markShiftNotYet(journey.journey_id, reasons);
+                              setNotYetFlowOpen(false);
                               onUpdated();
                               onClose();
                             }}
-                            className="rounded-full border border-input theme-card theme-card-interactive text-card-foreground py-3 text-sm transition cursor-pointer"
-                            data-testid="button-not-yet"
-                          >
-                            Not yet
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => {
-                              markShiftDidntWork(journey.journey_id);
-                              setEarlyCheckinOpen(false);
-                              onUpdated();
-                            }}
-                            className="rounded-full border border-input theme-card theme-card-interactive text-card-foreground py-3 text-sm transition cursor-pointer"
-                            data-testid="button-didnt-work"
-                          >
-                            It didn't work for me
-                          </button>
+                          />
                         </div>
                       )}
                     </div>

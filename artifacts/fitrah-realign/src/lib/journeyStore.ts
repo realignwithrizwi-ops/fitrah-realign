@@ -25,6 +25,7 @@ export interface JourneyRecord {
   current_shift_id: string | null;
   shift_chosen_at: string | null;
   next_checkin_at: string | null;
+  not_yet_reasons: string[];
   shift_history: ShiftHistoryEntry[];
   status: JourneyStatus;
   plant_stage: PlantStage;
@@ -104,6 +105,7 @@ export function createJourney(optionId: string): JourneyRecord {
     current_shift_id: null,
     shift_chosen_at: null,
     next_checkin_at: null,
+    not_yet_reasons: [],
     shift_history: [],
     status: "waiting",
     plant_stage: 1,
@@ -238,14 +240,22 @@ export function markShiftTried(journeyId: string): JourneyRecord | null {
 
 /**
  * Return-visit action: "Not yet"
- * Leaves the plant at Stage 2 and sets next_checkin_at = now + 24 hours.
+ * Leaves the plant at Stage 2, records optional not_yet_reasons, and sets next_checkin_at = now + 24 hours.
  */
-export function markShiftNotYet(journeyId: string): JourneyRecord | null {
+export function markShiftNotYet(
+  journeyId: string,
+  reasons: string[] = [],
+): JourneyRecord | null {
   return updateJourneyInternal(journeyId, (current) => {
     if (current.plant_stage === 3) return current;
+    const prevReasons = Array.isArray(current.not_yet_reasons)
+      ? current.not_yet_reasons
+      : [];
+    const mergedReasons = reasons.length > 0 ? reasons : prevReasons;
     return {
       ...current,
       status: "not_yet",
+      not_yet_reasons: mergedReasons,
       next_checkin_at: plus24HoursIso(),
     };
   });
