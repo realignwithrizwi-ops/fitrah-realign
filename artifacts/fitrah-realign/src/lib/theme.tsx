@@ -91,8 +91,23 @@ const ThemeContext = createContext<ThemeContextValue>({
 });
 
 export function ThemeProvider({ children }: { children: ReactNode }) {
-  const [override] = useState<TimeTheme | null>(() => getDevThemeOverride());
-  const [theme, setTheme] = useState<TimeTheme>(() => override ?? getThemeForDate());
+  const [override, setOverride] = useState<TimeTheme | null>(() =>
+    getDevThemeOverride(),
+  );
+  const [theme, setTheme] = useState<TimeTheme>(
+    () => override ?? getThemeForDate(),
+  );
+
+  // Keep dev override in sync if URL query string changes
+  useEffect(() => {
+    const syncOverride = () => {
+      const nextOverride = getDevThemeOverride();
+      setOverride(nextOverride);
+      setTheme(nextOverride ?? getThemeForDate());
+    };
+    window.addEventListener("popstate", syncOverride);
+    return () => window.removeEventListener("popstate", syncOverride);
+  }, []);
 
   useEffect(() => {
     const root = document.documentElement;
