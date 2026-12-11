@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useLocation, useParams } from "wouter";
 import { AnimatePresence, motion } from "framer-motion";
-import { loadJourneys, selectShift } from "@/lib/journeyStore";
+import { selectShift } from "@/lib/journeyStore";
 import {
   MissingJourney,
   PrimaryButton,
@@ -121,20 +121,7 @@ export default function Rise() {
           disabled={!shift}
           onClick={() => {
             selectShift(journeyId, shift!);
-            const isFirstPlant = loadJourneys().length <= 1;
-            try {
-              window.sessionStorage.setItem(
-                HIGHLIGHT_JOURNEY_SESSION_KEY,
-                journeyId,
-              );
-              window.sessionStorage.setItem(
-                JUST_PLANTED_SESSION_KEY,
-                JSON.stringify({ journeyId, isFirstPlant }),
-              );
-            } catch {
-              // ignore storage errors
-            }
-            navigate("/");
+            navigate(`/journey/${journeyId}/planted`);
           }}
         >
           This one is mine

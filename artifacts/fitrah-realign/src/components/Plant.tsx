@@ -67,6 +67,7 @@ export function Plant({
   animateKey,
   sway = true,
   justBloomed = false,
+  growing = false,
 }: {
   id: string;
   stage: PlantStage;
@@ -74,6 +75,7 @@ export function Plant({
   animateKey?: string | number;
   sway?: boolean;
   justBloomed?: boolean;
+  growing?: boolean;
 }) {
   const uid = useId().replace(/:/g, "");
   const prefersReduced = useReducedMotion();
@@ -158,9 +160,12 @@ export function Plant({
           strokeWidth={stage === 1 ? 2.6 : 3}
           fill="none"
           strokeLinecap="round"
-          initial={prefersReduced ? false : { pathLength: 0.55 }}
+          initial={prefersReduced ? false : { pathLength: growing ? 0.08 : 0.55 }}
           animate={{ pathLength: 1 }}
-          transition={{ duration: 1.1, ease: "easeOut" }}
+          transition={{
+            duration: growing ? 1.55 : 1.1,
+            ease: [0.22, 1, 0.36, 1],
+          }}
         />
 
         {/* Leaves along the stem */}
@@ -176,21 +181,36 @@ export function Plant({
               key={idx}
               transform={`translate(${lx}, ${ly}) scale(${dir * ls}, ${ls})`}
             >
-              <path
-                d="M0 0 C -8 -2, -19 -9, -23 -19 C -13 -18, -4 -10, 0 0 Z"
-                fill={`url(#${leafGradId})`}
-                opacity={idx === 0 ? 0.94 : 0.86}
-              />
-              {glossy && (
+              <motion.g
+                initial={
+                  growing && !prefersReduced
+                    ? { scale: 0.15, rotate: 18, opacity: 0 }
+                    : false
+                }
+                animate={{ scale: 1, rotate: 0, opacity: 1 }}
+                transition={{
+                  duration: 1.05,
+                  delay: growing ? 0.55 + idx * 0.28 : 0,
+                  ease: [0.22, 1, 0.36, 1],
+                }}
+                style={{ transformOrigin: "0px 0px" }}
+              >
                 <path
-                  d="M-4 -4 C -10 -7, -15 -11, -18 -15"
-                  stroke="#eef7f0"
-                  strokeWidth="1.2"
-                  strokeLinecap="round"
-                  fill="none"
-                  opacity="0.55"
+                  d="M0 0 C -8 -2, -19 -9, -23 -19 C -13 -18, -4 -10, 0 0 Z"
+                  fill={`url(#${leafGradId})`}
+                  opacity={idx === 0 ? 0.94 : 0.86}
                 />
-              )}
+                {glossy && (
+                  <path
+                    d="M-4 -4 C -10 -7, -15 -11, -18 -15"
+                    stroke="#eef7f0"
+                    strokeWidth="1.2"
+                    strokeLinecap="round"
+                    fill="none"
+                    opacity="0.55"
+                  />
+                )}
+              </motion.g>
             </g>
           );
         })}
@@ -239,9 +259,23 @@ export function Plant({
         {/* Bloom head */}
         <motion.g
           key={`head-${stage}-${animateKey ?? "steady"}`}
-          initial={prefersReduced ? false : { scale: 0.65, opacity: 0.2 }}
-          animate={{ scale: 1, opacity: 1 }}
-          transition={{ duration: 1.05, ease: [0.22, 1, 0.36, 1] }}
+          initial={
+            prefersReduced
+              ? false
+              : growing
+                ? { scale: 0.55, opacity: 0.85 }
+                : { scale: 0.65, opacity: 0.2 }
+          }
+          animate={
+            growing && !prefersReduced
+              ? { scale: [0.55, 1.06, 1], opacity: 1 }
+              : { scale: 1, opacity: 1 }
+          }
+          transition={{
+            duration: growing ? 1.5 : 1.05,
+            delay: growing ? 0.35 : 0,
+            ease: [0.22, 1, 0.36, 1],
+          }}
           style={{ transformOrigin: `${tipX}px ${stemTop}px` }}
         >
           {/* STAGE 1: Closed small bud */}
@@ -277,15 +311,31 @@ export function Plant({
           {stage === 2 && (
             <g transform={`translate(${tipX}, ${stemTop})`}>
               {/* Outer opening petals */}
-              <path
+              <motion.path
                 d="M0 2 C -14 -3, -17 -16, -9 -24 C -4 -16, -2 -7, 0 2 Z"
                 fill={`url(#${petalGradId})`}
                 opacity="0.86"
+                initial={growing && !prefersReduced ? { rotate: 16 } : false}
+                animate={{ rotate: 0 }}
+                transition={{
+                  duration: 1.25,
+                  delay: growing ? 0.75 : 0,
+                  ease: [0.22, 1, 0.36, 1],
+                }}
+                style={{ transformOrigin: "0px 2px" }}
               />
-              <path
+              <motion.path
                 d="M0 2 C 14 -3, 17 -16, 9 -24 C 4 -16, 2 -7, 0 2 Z"
                 fill={`url(#${petalGradId})`}
                 opacity="0.86"
+                initial={growing && !prefersReduced ? { rotate: -16 } : false}
+                animate={{ rotate: 0 }}
+                transition={{
+                  duration: 1.25,
+                  delay: growing ? 0.75 : 0,
+                  ease: [0.22, 1, 0.36, 1],
+                }}
+                style={{ transformOrigin: "0px 2px" }}
               />
               {/* Center emerging petal */}
               <path

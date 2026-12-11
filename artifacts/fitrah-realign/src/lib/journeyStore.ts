@@ -32,6 +32,7 @@ export interface JourneyRecord {
   created_at: string;
   updated_at: string;
   tried_at: string | null;
+  felt_different_chips?: string[];
   felt_different_answer: string | null;
   felt_different_skipped: boolean;
   reminder_set?: boolean;
@@ -113,6 +114,7 @@ export function createJourney(optionId: string): JourneyRecord {
     created_at: now,
     updated_at: now,
     tried_at: null,
+    felt_different_chips: [],
     felt_different_answer: null,
     felt_different_skipped: false,
   };
@@ -318,16 +320,40 @@ export function markShiftDidntWork(journeyId: string): {
 }
 
 /**
+ * Completes "I tried it" after the required "What felt different?" reflection:
+ * saves felt_different_chips and felt_different_answer, grows the plant to Stage 3,
+ * sets status = "tried", clears next_checkin_at, and records tried_at.
+ */
+export function completeShiftTriedWithReflection(
+  journeyId: string,
+  chips: string[],
+  answer: string,
+): JourneyRecord | null {
+  return updateJourneyInternal(journeyId, (current) => ({
+    ...current,
+    status: "tried",
+    plant_stage: 3,
+    tried_at: current.tried_at ?? safeNowIso(),
+    next_checkin_at: null,
+    felt_different_chips: chips,
+    felt_different_answer: answer.trim() || null,
+    felt_different_skipped: false,
+  }));
+}
+
+/**
  * Optional addition allowed on a Stage 3 grown plant: "What felt different?"
  */
 export function saveFeltDifferentAnswer(
   journeyId: string,
   answer: string,
+  chips?: string[],
 ): JourneyRecord | null {
   return updateJourneyInternal(journeyId, (current) => {
     if (current.plant_stage !== 3 || current.status !== "tried") return current;
     return {
       ...current,
+      ...(chips !== undefined ? { felt_different_chips: chips } : {}),
       felt_different_answer: answer.trim() || null,
       felt_different_skipped: false,
     };

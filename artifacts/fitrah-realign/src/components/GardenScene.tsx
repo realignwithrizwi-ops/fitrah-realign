@@ -237,6 +237,8 @@ export function GardenScene({
   action,
   period: forcedTheme,
   highlightedId,
+  justBloomedId,
+  bloomedMessageJourneyId,
 }: {
   plants: GardenPlantItem[];
   eyebrow?: React.ReactNode;
@@ -245,6 +247,8 @@ export function GardenScene({
   action?: React.ReactNode;
   period?: TimeTheme;
   highlightedId?: string | null;
+  justBloomedId?: string | null;
+  bloomedMessageJourneyId?: string | null;
 }) {
   const uid = useId().replace(/:/g, "");
   const prefersReduced = Boolean(useReducedMotion());
@@ -676,10 +680,27 @@ export function GardenScene({
                           }}
                         />
                       )}
+                      {/* Gentle reward line near the newly bloomed flower */}
+                      {item.id === bloomedMessageJourneyId && (
+                        <motion.span
+                          initial={{ opacity: 0, y: 6 }}
+                          animate={{ opacity: 1, y: 0 }}
+                          exit={{ opacity: 0, y: -4 }}
+                          transition={{ duration: 0.7 }}
+                          className="pointer-events-none absolute -top-11 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-full border border-[#f5e3b8]/45 bg-[#1b2420]/78 px-3.5 py-1.5 font-display italic text-xs sm:text-sm text-[#fdf5e6] shadow-md backdrop-blur-xs z-50"
+                          data-testid="text-alhamdulillah-bloom"
+                        >
+                          Alhamdulillah for the small step.
+                        </motion.span>
+                      )}
                       <Plant
                         id={item.id}
                         stage={item.stage}
                         size={plantPx}
+                        justBloomed={item.id === justBloomedId}
+                        animateKey={
+                          item.id === justBloomedId ? "bloom-reward" : undefined
+                        }
                       />
                       {/* Rooted earth shadow & tiny meadow grass tuft so the stem sits naturally in the soil */}
                       <svg

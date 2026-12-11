@@ -1,7 +1,8 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useLocation } from "wouter";
-import { AnimatePresence, motion } from "framer-motion";
+import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import {
+  completeShiftTriedWithReflection,
   createJourney,
   deleteAllJourneyData,
   getNextDueCheckinJourney,
@@ -10,12 +11,8 @@ import {
   loadJourneys,
   markCheckinShownThisVisit,
   markFeltDifferentShownThisVisit,
-  markReminderSet,
   markShiftDidntWork,
   markShiftNotYet,
-  markShiftTried,
-  saveFeltDifferentAnswer,
-  skipFeltDifferentPrompt,
   type JourneyRecord,
 } from "@/lib/journeyStore";
 import { getOptionById, getPublishedOptions } from "@/data/content";
@@ -27,12 +24,11 @@ import {
 } from "@/components/GardenScene";
 import { PlantSheet } from "@/components/PlantSheet";
 import { NotYetFlow } from "@/components/NotYetFlow";
-import { downloadTomorrowCheckinIcs } from "@/lib/calendarReminder";
 import {
-  HIGHLIGHT_JOURNEY_SESSION_KEY,
-  JUST_PLANTED_SESSION_KEY,
-} from "@/pages/Rise";
-import { textareaCls } from "@/components/Journey";
+  FeltDifferentForm,
+  type BloomOriginPoint,
+} from "@/components/FeltDifferentForm";
+import { HIGHLIGHT_JOURNEY_SESSION_KEY } from "@/pages/Rise";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -43,17 +39,21 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
-import { cn } from "@/lib/utils";
 
 function CheckinCard({
   journey,
-  onTried,
+  onStartBloom,
   onNotYet,
   onDidntWork,
   onDismiss,
 }: {
   journey: JourneyRecord;
-  onTried: (updated: JourneyRecord | null) => void;
+  onStartBloom: (
+    journeyId: string,
+    chips: string[],
+    answer: string,
+    origin: BloomOriginPoint,
+  ) => void;
   onNotYet: () => void;
   onDidntWork: (result: { journey: JourneyRecord | null; hasMoreShifts: boolean }) => void;
   onDismiss: () => void;
@@ -61,6 +61,7 @@ function CheckinCard({
   const option = getOptionById(journey.option_id);
   const shift = option?.shifts.find((s) => s.id === journey.current_shift_id);
   const [notYetFlowOpen, setNotYetFlowOpen] = useState(false);
+  const [triedFlowOpen, setTriedFlowOpen] = useState(false);
   const [afterDidntWork, setAfterDidntWork] = useState<{
     hasMore: boolean;
     nextShift?: { moment: string; text: string };
@@ -86,7 +87,15 @@ function CheckinCard({
             {option.title}
           </p>
 
-          {notYetFlowOpen ? (
+          {triedFlowOpen ? (
+            <div className="mt-2">
+              <FeltDifferentForm
+                onSubmit={(chips, answer, origin) => {
+                  onStartBloom(journey.journey_id, chips, answer, origin);
+                }}
+              />
+            </div>
+          ) : notYetFlowOpen ? (
             <div className="mt-2">
               <NotYetFlow
                 onComplete={(reasons) => {
@@ -114,10 +123,7 @@ function CheckinCard({
               <div className="mt-4 grid gap-2.5 sm:grid-cols-3">
                 <button
                   type="button"
-                  onClick={() => {
-                    const updated = markShiftTried(journey.journey_id);
-                    onTried(updated);
-                  }}
+                  onClick={() => setTriedFlowOpen(true)}
                   className="rounded-full border border-input theme-card theme-card-interactive text-card-foreground py-2.5 px-4 text-sm transition cursor-pointer"
                   data-testid="button-checkin-tried"
                 >
@@ -202,58 +208,38 @@ function CheckinCard({
 
 function FeltDifferentCard({
   journey,
-  onDone,
+  onStartBloom,
 }: {
   journey: JourneyRecord;
-  onDone: () => void;
+  onStartBloom: (
+    journeyId: string,
+    chips: string[],
+    answer: string,
+    origin: BloomOriginPoint,
+  ) => void;
 }) {
-  const [text, setText] = useState("");
   const option = getOptionById(journey.option_id);
   return (
     <motion.div
       initial={{ opacity: 0, y: 12 }}
       animate={{ opacity: 1, y: 0 }}
+      exit={{ opacity: 0, y: -8 }}
       className="mx-auto max-w-xl rounded-3xl border border-card-border/80 theme-card p-6 flex gap-5 items-start"
       data-testid="card-felt-different-prompt"
     >
       <div className="shrink-0">
-        <Plant id={journey.journey_id} stage={3} size={64} />
+        <Plant id={journey.journey_id} stage={journey.plant_stage} size={64} />
       </div>
-      <div className="flex-1">
+      <div className="flex-1 min-w-0">
         <p className="text-xs italic text-accent-foreground font-display">
           {option?.title}
         </p>
-        <p className="mt-1 font-display text-xl">What felt different?</p>
-        <textarea
-          rows={2}
-          value={text}
-          onChange={(e) => setText(e.target.value)}
-          placeholder="Optional"
-          className={cn(textareaCls, "mt-3 text-sm")}
-          data-testid="input-home-felt-different"
-        />
-        <div className="mt-3 flex gap-3">
-          <button
-            disabled={!text.trim()}
-            onClick={() => {
-              saveFeltDifferentAnswer(journey.journey_id, text);
-              onDone();
-            }}
-            className="rounded-full bg-primary text-primary-foreground px-5 py-2 text-sm disabled:opacity-40"
-            data-testid="button-felt-save"
-          >
-            Save
-          </button>
-          <button
-            onClick={() => {
-              skipFeltDifferentPrompt(journey.journey_id);
-              onDone();
-            }}
-            className="rounded-full px-4 py-2 text-sm text-muted-foreground hover:text-foreground"
-            data-testid="button-felt-skip"
-          >
-            Skip
-          </button>
+        <div className="mt-2">
+          <FeltDifferentForm
+            onSubmit={(chips, answer, origin) =>
+              onStartBloom(journey.journey_id, chips, answer, origin)
+            }
+          />
         </div>
       </div>
     </motion.div>
@@ -306,52 +292,9 @@ const DEV_SAMPLE_SHEET_JOURNEY: JourneyRecord = {
 
 export default function Home() {
   const [, navigate] = useLocation();
+  const prefersReduced = Boolean(useReducedMotion());
   const [journeys, setJourneys] = useState(() => loadJourneys());
   const returning = useMemo(() => isReturningVisitor(), []);
-
-  // Read any just-planted info from Rise before evaluating check-ins
-  const devReminderPreview = useMemo(() => {
-    if (!import.meta.env.DEV || typeof window === "undefined") return null;
-    const p = new URLSearchParams(window.location.search).get("preview");
-    return p === "reminder" || p === "reminder-open" ? p : null;
-  }, []);
-
-  const [justPlanted] = useState<{
-    journeyId: string;
-    isFirstPlant: boolean;
-  } | null>(() => {
-    if (typeof window === "undefined") return null;
-    try {
-      const raw = window.sessionStorage.getItem(JUST_PLANTED_SESSION_KEY);
-      if (raw) {
-        window.sessionStorage.removeItem(JUST_PLANTED_SESSION_KEY);
-        return JSON.parse(raw) as { journeyId: string; isFirstPlant: boolean };
-      }
-    } catch {
-      // ignore
-    }
-    return null;
-  });
-
-  const [gardenNotice, setGardenNotice] = useState<string | null>(() => {
-    if (devReminderPreview) {
-      return "Your flower is growing. Try your shift, and tomorrow we'll see what blooms.";
-    }
-    if (!justPlanted) return null;
-    return justPlanted.isFirstPlant
-      ? "Your first bud is planted."
-      : "Your flower is growing. Try your shift, and tomorrow we'll see what blooms.";
-  });
-
-  const [reminderOpen, setReminderOpen] = useState(
-    () => devReminderPreview === "reminder-open",
-  );
-  const [reminderTime, setReminderTime] = useState("20:00");
-  const [reminderAdded, setReminderAdded] = useState(false);
-  const reminderOpenRef = useRef(reminderOpen);
-  useEffect(() => {
-    reminderOpenRef.current = reminderOpen;
-  }, [reminderOpen]);
 
   const forceCheckinNow = useMemo(() => {
     if (!import.meta.env.DEV || typeof window === "undefined") return false;
@@ -362,7 +305,6 @@ export default function Home() {
 
   const [checkinJourney, setCheckinJourney] = useState<JourneyRecord | null>(
     () => {
-      if (justPlanted) return null;
       const due = getNextDueCheckinJourney(forceCheckinNow);
       if (due && !forceCheckinNow) markCheckinShownThisVisit();
       return due;
@@ -370,7 +312,7 @@ export default function Home() {
   );
 
   const [feltJourney, setFeltJourney] = useState<JourneyRecord | null>(() => {
-    if (justPlanted || checkinJourney) return null;
+    if (checkinJourney) return null;
     const j = getNextFeltDifferentJourney();
     if (j) markFeltDifferentShownThisVisit();
     return j;
@@ -401,72 +343,132 @@ export default function Home() {
     }
     return null;
   });
+
+  // Golden-orb bloom reward state
+  const [stageHoldId, setStageHoldId] = useState<string | null>(null);
+  const [justBloomedId, setJustBloomedId] = useState<string | null>(null);
+  const [bloomedMessageJourneyId, setBloomedMessageJourneyId] = useState<
+    string | null
+  >(null);
+  const [orbFlight, setOrbFlight] = useState<{
+    fromX: number;
+    fromY: number;
+    toX: number;
+    toY: number;
+  } | null>(null);
+  const rewardTimersRef = useRef<number[]>([]);
+
+  const clearRewardTimers = useCallback(() => {
+    rewardTimersRef.current.forEach((id) => window.clearTimeout(id));
+    rewardTimersRef.current = [];
+  }, []);
+
+  useEffect(() => {
+    return () => clearRewardTimers();
+  }, [clearRewardTimers]);
+
+  // Dismiss "Alhamdulillah for the small step." after 60s or sooner on tap anywhere
+  useEffect(() => {
+    if (!bloomedMessageJourneyId) return;
+    const dismiss = () => setBloomedMessageJourneyId(null);
+    const timeoutId = window.setTimeout(dismiss, 60000);
+    let armed = false;
+    const armId = window.setTimeout(() => {
+      armed = true;
+    }, 450);
+    const onPointerDown = () => {
+      if (armed) dismiss();
+    };
+    window.addEventListener("pointerdown", onPointerDown, { passive: true });
+    return () => {
+      window.clearTimeout(timeoutId);
+      window.clearTimeout(armId);
+      window.removeEventListener("pointerdown", onPointerDown);
+    };
+  }, [bloomedMessageJourneyId]);
+
+  const startBloomReward = useCallback(
+    (
+      journeyId: string,
+      chips: string[],
+      answer: string,
+      origin: BloomOriginPoint,
+    ) => {
+      clearRewardTimers();
+      // Persist immediately so localStorage is always up to date even on reload
+      completeShiftTriedWithReflection(journeyId, chips, answer);
+
+      // Close active card / sheet automatically
+      setCheckinJourney(null);
+      setFeltJourney(null);
+      setSelectedJourneyId(null);
+
+      if (prefersReduced) {
+        setJourneys(loadJourneys());
+        setHighlightedId(journeyId);
+        setJustBloomedId(journeyId);
+        setBloomedMessageJourneyId(journeyId);
+        const tClear = window.setTimeout(() => setJustBloomedId(null), 2200);
+        rewardTimersRef.current.push(tClear);
+        return;
+      }
+
+      // Visually hold at stage 2 while the golden orb rises and travels to her flower
+      setStageHoldId(journeyId);
+      setJourneys(loadJourneys());
+
+      const gardenEl = document.getElementById("my-garden");
+      gardenEl?.scrollIntoView({ behavior: "smooth", block: "center" });
+
+      // Measure flower position once the scroll begins settling (~450ms)
+      const tLaunch = window.setTimeout(() => {
+        const plantEl = document.querySelector<HTMLElement>(
+          `[data-testid="button-plant-${journeyId}"]`,
+        );
+        const targetRect =
+          plantEl?.getBoundingClientRect() ??
+          gardenEl?.getBoundingClientRect();
+
+        const toX = targetRect
+          ? targetRect.left + targetRect.width / 2
+          : window.innerWidth / 2;
+        const toY = targetRect
+          ? targetRect.top + targetRect.height * 0.35
+          : window.innerHeight * 0.35;
+
+        setOrbFlight({
+          fromX: origin.x,
+          fromY: origin.y,
+          toX,
+          toY,
+        });
+      }, 450);
+
+      // Orb lands on the flower (~3.45s): open flower fully to stage 3 with gentle glow
+      const tBloom = window.setTimeout(() => {
+        setOrbFlight(null);
+        setStageHoldId(null);
+        setHighlightedId(journeyId);
+        setJustBloomedId(journeyId);
+      }, 3450);
+
+      // Show "Alhamdulillah for the small step." near the flower once bloom settles (~5.0s)
+      const tMessage = window.setTimeout(() => {
+        setBloomedMessageJourneyId(journeyId);
+      }, 5050);
+
+      // Clear temporary bloom-glow flag after full ~7.5s sequence completes
+      const tEnd = window.setTimeout(() => {
+        setJustBloomedId(null);
+      }, 7500);
+
+      rewardTimersRef.current.push(tLaunch, tBloom, tMessage, tEnd);
+    },
+    [clearRewardTimers, prefersReduced],
+  );
+
   const optionsRef = useRef<HTMLDivElement>(null);
   const options = getPublishedOptions();
-
-  // Gentle fading post-Rise message (~12s), paused while touching or scrolling
-  useEffect(() => {
-    if (!justPlanted) return;
-    const GROWING_LINE =
-      "Your flower is growing. Try your shift, and tomorrow we'll see what blooms.";
-    let phase: "first" | "growing" = justPlanted.isFirstPlant
-      ? "first"
-      : "growing";
-    let remainingMs = phase === "first" ? 2800 : 12000;
-    let isTouching = false;
-    let lastActivityAt = 0;
-
-    const onTouchStart = () => {
-      isTouching = true;
-      lastActivityAt = Date.now();
-    };
-    const onTouchEnd = () => {
-      isTouching = false;
-      lastActivityAt = Date.now();
-    };
-    const onScroll = () => {
-      lastActivityAt = Date.now();
-    };
-
-    window.addEventListener("touchstart", onTouchStart, { passive: true });
-    window.addEventListener("touchmove", onTouchStart, { passive: true });
-    window.addEventListener("touchend", onTouchEnd, { passive: true });
-    window.addEventListener("touchcancel", onTouchEnd, { passive: true });
-    window.addEventListener("pointerdown", onTouchStart, { passive: true });
-    window.addEventListener("pointerup", onTouchEnd, { passive: true });
-    window.addEventListener("scroll", onScroll, { passive: true });
-
-    const interval = window.setInterval(() => {
-      const recentlyActive =
-        isTouching ||
-        reminderOpenRef.current ||
-        Date.now() - lastActivityAt < 1500;
-      if (recentlyActive) return;
-
-      remainingMs -= 250;
-      if (remainingMs <= 0) {
-        if (phase === "first") {
-          phase = "growing";
-          remainingMs = 12000;
-          setGardenNotice(GROWING_LINE);
-        } else {
-          setGardenNotice(null);
-          window.clearInterval(interval);
-        }
-      }
-    }, 250);
-
-    return () => {
-      window.clearInterval(interval);
-      window.removeEventListener("touchstart", onTouchStart);
-      window.removeEventListener("touchmove", onTouchStart);
-      window.removeEventListener("touchend", onTouchEnd);
-      window.removeEventListener("touchcancel", onTouchEnd);
-      window.removeEventListener("pointerdown", onTouchStart);
-      window.removeEventListener("pointerup", onTouchEnd);
-      window.removeEventListener("scroll", onScroll);
-    };
-  }, [justPlanted]);
 
   const isStagePreview = useMemo(() => {
     if (!import.meta.env.DEV) return false;
@@ -498,8 +500,10 @@ export default function Home() {
     }
     return mapJourneysToGardenPlants(journeys, (j) =>
       setSelectedJourneyId(j.journey_id),
+    ).map((p) =>
+      stageHoldId && p.id === stageHoldId ? { ...p, stage: 2 as const } : p,
     );
-  }, [isStagePreview, journeys]);
+  }, [isStagePreview, journeys, stageHoldId]);
 
   const selectedJourney = useMemo(() => {
     if (!selectedJourneyId) return null;
@@ -524,6 +528,8 @@ export default function Home() {
       <GardenScene
         plants={gardenPlants}
         highlightedId={highlightedId}
+        justBloomedId={justBloomedId}
+        bloomedMessageJourneyId={bloomedMessageJourneyId}
         eyebrow={
           returning || isStagePreview ? (
             <motion.p
@@ -573,81 +579,47 @@ export default function Home() {
         }
       />
 
-      <AnimatePresence mode="wait">
-        {gardenNotice && (
+      {/* Soft golden light orb travelling from the card to her flower */}
+      <AnimatePresence>
+        {orbFlight && !prefersReduced && (
           <motion.div
-            key="garden-notice-block"
-            initial={{ opacity: 0, y: 4 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: -4 }}
-            transition={{ duration: 0.7 }}
-            className="mx-auto max-w-xl px-5 pt-4 text-center"
-            data-testid="garden-notice-container"
-          >
-            <p
-              className="text-sm font-display italic text-muted-foreground"
-              data-testid="text-garden-notice"
-            >
-              {gardenNotice}
-            </p>
-
-            <div className="mt-3 flex flex-col items-center gap-2.5">
-              {!reminderOpen && !reminderAdded && (
-                <button
-                  type="button"
-                  onClick={() => setReminderOpen(true)}
-                  data-testid="button-remind-tomorrow"
-                  className="rounded-full border border-input theme-card theme-card-interactive text-card-foreground px-4 py-1.5 text-xs sm:text-sm transition cursor-pointer"
-                >
-                  Remind me tomorrow
-                </button>
-              )}
-
-              {reminderOpen && (
-                <div
-                  className="w-full max-w-xs sm:max-w-sm rounded-2xl border border-card-border/80 theme-card px-4 py-3 flex flex-wrap items-center justify-center gap-2.5 shadow-sm"
-                  data-testid="panel-remind-tomorrow"
-                >
-                  <label className="sr-only" htmlFor="reminder-time-input">
-                    Reminder time
-                  </label>
-                  <input
-                    id="reminder-time-input"
-                    type="time"
-                    value={reminderTime}
-                    onChange={(e) => setReminderTime(e.target.value)}
-                    data-testid="input-reminder-time"
-                    className="rounded-full border border-input theme-input px-3 py-1.5 text-sm text-foreground outline-none focus:ring-2 focus:ring-primary/30"
-                  />
-                  <button
-                    type="button"
-                    onClick={() => {
-                      downloadTomorrowCheckinIcs(reminderTime);
-                      if (justPlanted?.journeyId) {
-                        markReminderSet(justPlanted.journeyId);
-                        setJourneys(loadJourneys());
-                      }
-                      setReminderAdded(true);
-                      setReminderOpen(false);
-                    }}
-                    data-testid="button-add-to-calendar"
-                    className="rounded-full border border-input bg-secondary/85 text-secondary-foreground px-4 py-1.5 text-sm transition hover:opacity-90 cursor-pointer"
-                  >
-                    Add to my calendar
-                  </button>
-                </div>
-              )}
-
-              {reminderAdded && (
-                <p
-                  className="text-xs text-muted-foreground"
-                  data-testid="text-reminder-added"
-                >
-                  Calendar reminder downloaded.
-                </p>
-              )}
-            </div>
-          </motion.div>
+            key="golden-bloom-orb"
+            aria-hidden
+            data-testid="golden-bloom-orb"
+            className="pointer-events-none fixed z-50 h-9 w-9 -ml-4.5 -mt-4.5 rounded-full"
+            style={{
+              background:
+                "radial-gradient(circle, #fff9dc 0%, #f5d37e 45%, rgba(242, 200, 102, 0.28) 72%, transparent 100%)",
+              boxShadow:
+                "0 0 28px 10px rgba(245, 211, 126, 0.55), 0 0 60px 18px rgba(245, 211, 126, 0.25)",
+            }}
+            initial={{
+              x: orbFlight.fromX,
+              y: orbFlight.fromY,
+              scale: 0.45,
+              opacity: 0,
+            }}
+            animate={{
+              x: [
+                orbFlight.fromX,
+                (orbFlight.fromX + orbFlight.toX) / 2,
+                orbFlight.toX,
+              ],
+              y: [
+                orbFlight.fromY,
+                Math.min(orbFlight.fromY, orbFlight.toY) - 70,
+                orbFlight.toY,
+              ],
+              scale: [0.6, 1.15, 0.9, 1.5, 0.2],
+              opacity: [0, 1, 1, 0.95, 0],
+            }}
+            exit={{ opacity: 0 }}
+            transition={{
+              duration: 3.0,
+              times: [0, 0.45, 0.84, 0.94, 1],
+              ease: [0.22, 1, 0.36, 1],
+            }}
+          />
         )}
       </AnimatePresence>
 
@@ -656,14 +628,7 @@ export default function Home() {
           <div className="px-5 -mt-6 relative z-10 mb-8">
             <CheckinCard
               journey={checkinJourney}
-              onTried={(updated) => {
-                setJourneys(loadJourneys());
-                setCheckinJourney(null);
-                if (updated) {
-                  setHighlightedId(updated.journey_id);
-                  setFeltJourney(updated);
-                }
-              }}
+              onStartBloom={startBloomReward}
               onNotYet={() => {
                 setJourneys(loadJourneys());
                 setCheckinJourney(null);
@@ -679,17 +644,16 @@ export default function Home() {
         )}
       </AnimatePresence>
 
-      {!checkinJourney && feltJourney && (
-        <div className="px-5 -mt-6 relative z-10 mb-8">
-          <FeltDifferentCard
-            journey={feltJourney}
-            onDone={() => {
-              setFeltJourney(null);
-              setJourneys(loadJourneys());
-            }}
-          />
-        </div>
-      )}
+      <AnimatePresence>
+        {!checkinJourney && feltJourney && (
+          <div className="px-5 -mt-6 relative z-10 mb-8">
+            <FeltDifferentCard
+              journey={feltJourney}
+              onStartBloom={startBloomReward}
+            />
+          </div>
+        )}
+      </AnimatePresence>
 
       <section className="mx-auto max-w-5xl px-5 pt-12 sm:pt-14">
         <div ref={optionsRef} className="scroll-mt-6">
@@ -753,7 +717,7 @@ export default function Home() {
         journey={selectedJourney}
         onClose={() => setSelectedJourneyId(null)}
         onUpdated={() => setJourneys(loadJourneys())}
-        onBloomed={(id) => setHighlightedId(id)}
+        onStartBloom={startBloomReward}
       />
 
       <AlertDialog open={confirmOpen} onOpenChange={setConfirmOpen}>

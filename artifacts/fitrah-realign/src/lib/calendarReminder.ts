@@ -96,3 +96,36 @@ export function downloadTomorrowCheckinIcs(timeHHMM: string): void {
 
   window.setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
+
+export function buildGoogleCalendarUrl(timeHHMM: string): string {
+  const [rawH, rawM] = timeHHMM.split(":");
+  const hours = Number.isFinite(Number(rawH)) ? Math.min(23, Math.max(0, Number(rawH))) : 20;
+  const minutes = Number.isFinite(Number(rawM)) ? Math.min(59, Math.max(0, Number(rawM))) : 0;
+
+  const now = new Date();
+  const start = new Date(
+    now.getFullYear(),
+    now.getMonth(),
+    now.getDate() + 1,
+    hours,
+    minutes,
+    0,
+    0,
+  );
+  const end = new Date(start.getTime() + 15 * 60 * 1000);
+
+  const basePath = import.meta.env.BASE_URL || "/";
+  const appUrl =
+    typeof window !== "undefined"
+      ? `${window.location.origin}${basePath}`
+      : "";
+
+  const params = new URLSearchParams({
+    action: "TEMPLATE",
+    text: "Check in with your flower 🌱",
+    dates: `${formatLocalIcsDate(start)}/${formatLocalIcsDate(end)}`,
+    details: `Open Fitrah Realign to see how your shift went.\n${appUrl}`,
+  });
+
+  return `https://calendar.google.com/calendar/render?${params.toString()}`;
+}

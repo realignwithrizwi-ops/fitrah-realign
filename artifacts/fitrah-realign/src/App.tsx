@@ -9,6 +9,7 @@ import Recognise from '@/pages/Recognise';
 import Release from '@/pages/Release';
 import Realign from '@/pages/Realign';
 import Rise from '@/pages/Rise';
+import Planted from '@/pages/Planted';
 import { Shell } from '@/components/Shell';
 import { ThemeProvider } from '@/lib/theme';
 import { Route, Switch, useLocation, useParams, Router as WouterRouter } from 'wouter';
@@ -35,6 +36,7 @@ function Router() {
           <Route path="/journey/:journeyId/release" component={Release} />
           <Route path="/journey/:journeyId/realign" component={Realign} />
           <Route path="/journey/:journeyId/rise" component={Rise} />
+          <Route path="/journey/:journeyId/planted" component={Planted} />
           <Route path="/plant/:journeyId" component={LegacyPlantRedirect} />
           <Route component={NotFound} />
         </Switch>

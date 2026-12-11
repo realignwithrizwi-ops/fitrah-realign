@@ -10,13 +10,16 @@ import {
   getResumeRoute,
   markShiftDidntWork,
   markShiftNotYet,
-  markShiftTried,
   saveFeltDifferentAnswer,
   type JourneyRecord,
 } from "@/lib/journeyStore";
 import { getOptionById } from "@/data/content";
 import { PrimaryButton, textareaCls } from "@/components/Journey";
 import { NotYetFlow } from "@/components/NotYetFlow";
+import {
+  FeltDifferentForm,
+  type BloomOriginPoint,
+} from "@/components/FeltDifferentForm";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
 
@@ -24,7 +27,12 @@ interface PlantSheetProps {
   journey: JourneyRecord | null;
   onClose: () => void;
   onUpdated: () => void;
-  onBloomed?: (journeyId: string) => void;
+  onStartBloom: (
+    journeyId: string,
+    chips: string[],
+    answer: string,
+    origin: BloomOriginPoint,
+  ) => void;
 }
 
 /**
@@ -36,7 +44,7 @@ export function PlantSheet({
   journey,
   onClose,
   onUpdated,
-  onBloomed,
+  onStartBloom,
 }: PlantSheetProps) {
   const [, navigate] = useLocation();
   const prefersReduced = Boolean(useReducedMotion());
@@ -71,14 +79,16 @@ export function PlantSheet({
   const [felt, setFelt] = useState(journey?.felt_different_answer ?? "");
   const [feltSaved, setFeltSaved] = useState(false);
   const [notYetFlowOpen, setNotYetFlowOpen] = useState(false);
+  const [triedFlowOpen, setTriedFlowOpen] = useState(false);
   const [isPlaying, setIsPlaying] = useState(false);
   const audioRef = useRef<HTMLAudioElement | null>(null);
 
-  // Sync editable textarea and not-yet sub-flow when switching between plants
+  // Sync editable textarea and sub-flows when switching between plants
   useEffect(() => {
     setFelt(journey?.felt_different_answer ?? "");
     setFeltSaved(false);
     setNotYetFlowOpen(false);
+    setTriedFlowOpen(false);
   }, [journey?.journey_id, journey?.felt_different_answer]);
 
   // Stop audio on close or verse change
@@ -387,7 +397,32 @@ export function PlantSheet({
                   {/* Stage 2 waiting/not_yet: quiet heading + three calm options + permanent check-in note */}
                   {!unfinished && !grown && !exhausted && (
                     <div className="space-y-3 pt-1">
-                      {!notYetFlowOpen ? (
+                      {triedFlowOpen ? (
+                        <div className="rounded-2xl border border-card-border/75 bg-muted/45 p-4 sm:p-5">
+                          <FeltDifferentForm
+                            onSubmit={(chips, answer, origin) => {
+                              setTriedFlowOpen(false);
+                              onStartBloom(
+                                journey.journey_id,
+                                chips,
+                                answer,
+                                origin,
+                              );
+                            }}
+                          />
+                        </div>
+                      ) : notYetFlowOpen ? (
+                        <div className="rounded-2xl border border-card-border/75 bg-muted/45 p-4 sm:p-5">
+                          <NotYetFlow
+                            onComplete={(reasons) => {
+                              markShiftNotYet(journey.journey_id, reasons);
+                              setNotYetFlowOpen(false);
+                              onUpdated();
+                              onClose();
+                            }}
+                          />
+                        </div>
+                      ) : (
                         <>
                           <div className="flex items-baseline justify-between gap-3">
                             <p
@@ -413,11 +448,7 @@ export function PlantSheet({
                           >
                             <button
                               type="button"
-                              onClick={() => {
-                                markShiftTried(journey.journey_id);
-                                onUpdated();
-                                onBloomed?.(journey.journey_id);
-                              }}
+                              onClick={() => setTriedFlowOpen(true)}
                               className="rounded-full border border-input theme-card theme-card-interactive text-card-foreground py-2.5 px-4 text-sm transition cursor-pointer"
                               data-testid="button-tried"
                             >
@@ -444,17 +475,6 @@ export function PlantSheet({
                             </button>
                           </div>
                         </>
-                      ) : (
-                        <div className="rounded-2xl border border-card-border/75 bg-muted/45 p-4 sm:p-5">
-                          <NotYetFlow
-                            onComplete={(reasons) => {
-                              markShiftNotYet(journey.journey_id, reasons);
-                              setNotYetFlowOpen(false);
-                              onUpdated();
-                              onClose();
-                            }}
-                          />
-                        </div>
                       )}
                     </div>
                   )}
@@ -489,7 +509,7 @@ export function PlantSheet({
                 </p>
               )}
 
-              {/* 6. For a grown plant only: "What felt different?" editable soft card with Save */}
+              {/* 6. For a grown plant only: "What felt different?" saved chips + editable note */}
               {grown && (
                 <div
                   className="rounded-2xl border border-card-border/75 bg-muted/55 p-4 sm:p-5"
@@ -498,6 +518,19 @@ export function PlantSheet({
                   <p className="font-display text-lg text-foreground">
                     What felt different?
                   </p>
+                  {journey.felt_different_chips &&
+                    journey.felt_different_chips.length > 0 && (
+                      <div className="mt-2.5 flex flex-wrap gap-1.5">
+                        {journey.felt_different_chips.map((chip) => (
+                          <span
+                            key={chip}
+                            className="rounded-full border border-secondary-foreground/25 bg-secondary/75 px-3 py-1 text-xs text-secondary-foreground"
+                          >
+                            {chip}
+                          </span>
+                        ))}
+                      </div>
+                    )}
                   <textarea
                     rows={3}
                     value={felt}
