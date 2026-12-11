@@ -23,6 +23,8 @@ export interface JourneyRecord {
   quran_reference: string | null;
   water_answer: string;
   current_shift_id: string | null;
+  custom_shift_text?: string | null;
+  custom_shift_moment?: string | null;
   shift_chosen_at: string | null;
   next_checkin_at: string | null;
   not_yet_reasons: string[];
@@ -105,6 +107,8 @@ export function createJourney(optionId: string): JourneyRecord {
     quran_reference: null,
     water_answer: "",
     current_shift_id: null,
+    custom_shift_text: null,
+    custom_shift_moment: null,
     shift_chosen_at: null,
     next_checkin_at: null,
     not_yet_reasons: [],
@@ -317,6 +321,106 @@ export function markShiftDidntWork(journeyId: string): {
   });
 
   return { journey: updated, hasMoreShifts };
+}
+
+/**
+ * Returns remaining authored shifts for this journey's option, excluding the
+ * current shift and any shift already recorded in shift_history.
+ */
+export function getRemainingShifts(journey: JourneyRecord) {
+  const option = getOptionById(journey.option_id);
+  if (!option) return [];
+  const excluded = new Set<string>(journey.shift_history.map((h) => h.shift_id));
+  if (journey.current_shift_id) {
+    excluded.add(journey.current_shift_id);
+  }
+  return option.shifts.filter((s) => !excluded.has(s.id));
+}
+
+/**
+ * Returns display moment & text for the journey's active shift (authored or custom).
+ */
+export function getActiveShiftDisplay(
+  journey: JourneyRecord,
+): { moment: string; text: string } | null {
+  if (journey.current_shift_id === "custom" && journey.custom_shift_text?.trim()) {
+    return {
+      moment: journey.custom_shift_moment?.trim() || "Anytime",
+      text: journey.custom_shift_text.trim(),
+    };
+  }
+  const option = getOptionById(journey.option_id);
+  const shift = option?.shifts.find((s) => s.id === journey.current_shift_id);
+  if (!shift) return null;
+  return { moment: shift.moment, text: shift.text };
+}
+
+/**
+ * Switches to a newly chosen authored shift after "It didn't work for me":
+ * records the previous shift in shift_history with outcome "didnt_work",
+ * sets shift_chosen_at = now, next_checkin_at = now + 24h, plant stays at Stage 2.
+ */
+export function switchToNewShift(
+  journeyId: string,
+  newShiftId: string,
+): JourneyRecord | null {
+  const nowMs = Date.now();
+  return updateJourneyInternal(journeyId, (current) => {
+    if (current.plant_stage === 3) return current;
+    const prevId = current.current_shift_id;
+    const alreadyLogged =
+      !prevId || current.shift_history.some((h) => h.shift_id === prevId);
+    const nextHistory: ShiftHistoryEntry[] = alreadyLogged
+      ? current.shift_history
+      : [...current.shift_history, { shift_id: prevId, outcome: "didnt_work" }];
+
+    return {
+      ...current,
+      shift_history: nextHistory,
+      current_shift_id: newShiftId,
+      custom_shift_text: null,
+      custom_shift_moment: null,
+      shift_chosen_at: new Date(nowMs).toISOString(),
+      next_checkin_at: plus24HoursIso(nowMs),
+      status: "waiting",
+      plant_stage: 2,
+    };
+  });
+}
+
+/**
+ * Saves a user-authored custom shift when all authored shifts have been tried:
+ * records the previous shift in shift_history with outcome "didnt_work",
+ * saves custom_shift_text and custom_shift_moment, sets shift_chosen_at = now
+ * and next_checkin_at = now + 24h, plant stays at Stage 2.
+ */
+export function setCustomShift(
+  journeyId: string,
+  text: string,
+  moment: string | null,
+): JourneyRecord | null {
+  const nowMs = Date.now();
+  return updateJourneyInternal(journeyId, (current) => {
+    if (current.plant_stage === 3) return current;
+    const prevId = current.current_shift_id;
+    const alreadyLogged =
+      !prevId || current.shift_history.some((h) => h.shift_id === prevId);
+    const nextHistory: ShiftHistoryEntry[] = alreadyLogged
+      ? current.shift_history
+      : [...current.shift_history, { shift_id: prevId, outcome: "didnt_work" }];
+
+    return {
+      ...current,
+      shift_history: nextHistory,
+      current_shift_id: "custom",
+      custom_shift_text: text.trim(),
+      custom_shift_moment: moment,
+      shift_chosen_at: new Date(nowMs).toISOString(),
+      next_checkin_at: plus24HoursIso(nowMs),
+      status: "waiting",
+      plant_stage: 2,
+    };
+  });
 }
 
 /**

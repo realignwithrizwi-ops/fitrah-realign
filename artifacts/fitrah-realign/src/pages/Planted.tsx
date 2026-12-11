@@ -35,11 +35,19 @@ export default function Planted() {
     [isDevPreview, journeyId],
   );
 
+  const isNewShiftMode = useMemo(() => {
+    if (typeof window === "undefined") return false;
+    return (
+      new URLSearchParams(window.location.search).get("mode") === "new-shift"
+    );
+  }, []);
+
   const isFirstPlant = useMemo(() => {
+    if (isNewShiftMode) return false;
     if (journeyId === "preview-first") return true;
     if (isDevPreview) return false;
     return loadJourneys().length <= 1;
-  }, [isDevPreview, journeyId]);
+  }, [isDevPreview, isNewShiftMode, journeyId]);
 
   const [reminderTime, setReminderTime] = useState("20:00");
   const [added, setAdded] = useState(Boolean(journey?.reminder_set));
@@ -124,8 +132,9 @@ export default function Planted() {
           className="font-display text-xl sm:text-2xl italic leading-snug text-foreground"
           data-testid="text-flower-growing"
         >
-          Your flower is growing. Try your shift, and tomorrow we'll see what
-          blooms.
+          {isNewShiftMode
+            ? "Your flower is still growing. Try this new shift, and tomorrow we'll see what blooms."
+            : "Your flower is growing. Try your shift, and tomorrow we'll see what blooms."}
         </p>
       </div>
 

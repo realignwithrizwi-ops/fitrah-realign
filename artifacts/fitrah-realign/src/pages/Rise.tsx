@@ -1,7 +1,11 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { useLocation, useParams } from "wouter";
 import { AnimatePresence, motion } from "framer-motion";
-import { selectShift } from "@/lib/journeyStore";
+import {
+  getRemainingShifts,
+  selectShift,
+  switchToNewShift,
+} from "@/lib/journeyStore";
 import {
   MissingJourney,
   PrimaryButton,
@@ -20,11 +24,20 @@ export default function Rise() {
   const [shift, setShift] = useState<string | null>(null);
   const [ideasOpen, setIdeasOpen] = useState(false);
 
+  const isAnotherMode = useMemo(() => {
+    if (typeof window === "undefined") return false;
+    return new URLSearchParams(window.location.search).get("mode") === "another";
+  }, []);
+
   if (!journey || !option) return <MissingJourney />;
   if (journey.plant_stage === 3) {
     navigate("/");
     return null;
   }
+
+  const visibleShifts = isAnotherMode
+    ? getRemainingShifts(journey)
+    : option.shifts;
 
   return (
     <StepFrame step="Rise" option={option}>
@@ -34,7 +47,7 @@ export default function Rise() {
       <p className="mt-3 text-muted-foreground">For a moment you already have.</p>
 
       <div className="mt-8 grid gap-3">
-        {option.shifts.map((s) => {
+        {visibleShifts.map((s) => {
           const on = shift === s.id;
           return (
             <button
@@ -120,8 +133,13 @@ export default function Rise() {
           testId="button-choose-shift"
           disabled={!shift}
           onClick={() => {
-            selectShift(journeyId, shift!);
-            navigate(`/journey/${journeyId}/planted`);
+            if (isAnotherMode) {
+              switchToNewShift(journeyId, shift!);
+              navigate(`/journey/${journeyId}/planted?mode=new-shift`);
+            } else {
+              selectShift(journeyId, shift!);
+              navigate(`/journey/${journeyId}/planted`);
+            }
           }}
         >
           This one is mine

@@ -5,13 +5,14 @@ import {
   completeShiftTriedWithReflection,
   createJourney,
   deleteAllJourneyData,
+  getActiveShiftDisplay,
   getNextDueCheckinJourney,
   getNextFeltDifferentJourney,
+  getRemainingShifts,
   isReturningVisitor,
   loadJourneys,
   markCheckinShownThisVisit,
   markFeltDifferentShownThisVisit,
-  markShiftDidntWork,
   markShiftNotYet,
   type JourneyRecord,
 } from "@/lib/journeyStore";
@@ -24,6 +25,7 @@ import {
 } from "@/components/GardenScene";
 import { PlantSheet } from "@/components/PlantSheet";
 import { NotYetFlow } from "@/components/NotYetFlow";
+import { DidntWorkFlow } from "@/components/DidntWorkFlow";
 import {
   FeltDifferentForm,
   type BloomOriginPoint,
@@ -44,7 +46,8 @@ function CheckinCard({
   journey,
   onStartBloom,
   onNotYet,
-  onDidntWork,
+  onShowAnotherShift,
+  onCustomShiftPlanted,
   onDismiss,
 }: {
   journey: JourneyRecord;
@@ -55,154 +58,153 @@ function CheckinCard({
     origin: BloomOriginPoint,
   ) => void;
   onNotYet: () => void;
-  onDidntWork: (result: { journey: JourneyRecord | null; hasMoreShifts: boolean }) => void;
+  onShowAnotherShift: (journeyId: string) => void;
+  onCustomShiftPlanted: (journeyId: string) => void;
   onDismiss: () => void;
 }) {
   const option = getOptionById(journey.option_id);
-  const shift = option?.shifts.find((s) => s.id === journey.current_shift_id);
+  const shift = getActiveShiftDisplay(journey);
   const [notYetFlowOpen, setNotYetFlowOpen] = useState(false);
   const [triedFlowOpen, setTriedFlowOpen] = useState(false);
-  const [afterDidntWork, setAfterDidntWork] = useState<{
-    hasMore: boolean;
-    nextShift?: { moment: string; text: string };
-  } | null>(null);
+  const [didntWorkOpen, setDidntWorkOpen] = useState(false);
 
   if (!option) return null;
 
-  return (
-    <motion.div
-      initial={{ opacity: 0, y: 12 }}
-      animate={{ opacity: 1, y: 0 }}
-      exit={{ opacity: 0, y: -8 }}
-      transition={{ duration: 0.45 }}
-      className="mx-auto max-w-xl rounded-3xl border border-card-border/80 theme-card text-card-foreground p-6 sm:p-7 shadow-lg"
-      data-testid="card-checkin-prompt"
-    >
-      <div className="flex gap-4 items-start">
-        <div className="shrink-0">
-          <Plant id={journey.journey_id} stage={journey.plant_stage} size={64} />
-        </div>
-        <div className="flex-1 min-w-0">
-          <p className="text-xs italic text-accent-foreground font-display">
-            {option.title}
-          </p>
+  const isMakeOwnOverlay =
+    didntWorkOpen && getRemainingShifts(journey).length === 0;
 
-          {triedFlowOpen ? (
-            <div className="mt-2">
-              <FeltDifferentForm
-                onSubmit={(chips, answer, origin) => {
-                  onStartBloom(journey.journey_id, chips, answer, origin);
-                }}
-              />
-            </div>
-          ) : notYetFlowOpen ? (
-            <div className="mt-2">
-              <NotYetFlow
-                onComplete={(reasons) => {
-                  markShiftNotYet(journey.journey_id, reasons);
-                  onNotYet();
-                }}
-              />
-            </div>
-          ) : !afterDidntWork ? (
-            <>
-              <p
-                className="mt-1 font-display text-xl sm:text-2xl leading-snug text-foreground"
-                data-testid="text-checkin-heading"
-              >
-                Welcome back. Did you get a chance to try it?
-              </p>
-              {shift && (
-                <div className="mt-3 rounded-2xl bg-secondary/75 text-secondary-foreground px-4 py-3">
-                  <p className="text-[11px] uppercase tracking-[0.18em] text-secondary-foreground/75">
-                    {shift.moment}
-                  </p>
-                  <p className="mt-1 text-sm leading-relaxed">{shift.text}</p>
-                </div>
-              )}
-              <div className="mt-4 grid gap-2.5 sm:grid-cols-3">
-                <button
-                  type="button"
-                  onClick={() => setTriedFlowOpen(true)}
-                  className="rounded-full border border-input theme-card theme-card-interactive text-card-foreground py-2.5 px-4 text-sm transition cursor-pointer"
-                  data-testid="button-checkin-tried"
-                >
-                  I tried it
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setNotYetFlowOpen(true)}
-                  className="rounded-full border border-input theme-card theme-card-interactive text-card-foreground py-2.5 px-4 text-sm transition cursor-pointer"
-                  data-testid="button-checkin-not-yet"
-                >
-                  Not yet
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    const res = markShiftDidntWork(journey.journey_id);
-                    const nextShift = res.journey?.current_shift_id
-                      ? option.shifts.find(
-                          (s) => s.id === res.journey?.current_shift_id,
-                        )
-                      : undefined;
-                    setAfterDidntWork({
-                      hasMore: res.hasMoreShifts,
-                      nextShift,
-                    });
-                    onDidntWork(res);
+  return (
+    <>
+      <motion.div
+        initial={{ opacity: 0, y: 12 }}
+        animate={{ opacity: 1, y: 0 }}
+        exit={{ opacity: 0, y: -8 }}
+        transition={{ duration: 0.45 }}
+        className="mx-auto max-w-xl rounded-3xl border border-card-border/80 theme-card text-card-foreground p-6 sm:p-7 shadow-lg"
+        data-testid="card-checkin-prompt"
+      >
+        <div className="flex gap-4 items-start">
+          <div className="shrink-0">
+            <Plant id={journey.journey_id} stage={journey.plant_stage} size={64} />
+          </div>
+          <div className="flex-1 min-w-0">
+            <p className="text-xs italic text-accent-foreground font-display">
+              {option.title}
+            </p>
+
+            {triedFlowOpen ? (
+              <div className="mt-2">
+                <FeltDifferentForm
+                  onSubmit={(chips, answer, origin) => {
+                    onStartBloom(journey.journey_id, chips, answer, origin);
                   }}
-                  className="rounded-full border border-input theme-card theme-card-interactive text-card-foreground py-2.5 px-4 text-sm transition cursor-pointer"
-                  data-testid="button-checkin-didnt-work"
-                >
-                  It didn't work for me
-                </button>
+                />
               </div>
-            </>
-          ) : afterDidntWork.hasMore && afterDidntWork.nextShift ? (
-            <div data-testid="card-checkin-next-shift">
-              <p className="mt-1 font-display text-xl text-foreground">
-                Here is another small shift to try
-              </p>
-              <div className="mt-3 rounded-2xl bg-secondary/75 text-secondary-foreground px-4 py-3">
-                <p className="text-[11px] uppercase tracking-[0.18em] text-secondary-foreground/75">
-                  {afterDidntWork.nextShift.moment}
+            ) : notYetFlowOpen ? (
+              <div className="mt-2">
+                <NotYetFlow
+                  onComplete={(reasons) => {
+                    markShiftNotYet(journey.journey_id, reasons);
+                    onNotYet();
+                  }}
+                />
+              </div>
+            ) : didntWorkOpen && !isMakeOwnOverlay ? (
+              <div className="mt-2">
+                <DidntWorkFlow
+                  journey={journey}
+                  onShowAnotherShift={() => onShowAnotherShift(journey.journey_id)}
+                  onCustomShiftPlanted={() =>
+                    onCustomShiftPlanted(journey.journey_id)
+                  }
+                />
+              </div>
+            ) : (
+              <>
+                <p
+                  className="mt-1 font-display text-xl sm:text-2xl leading-snug text-foreground"
+                  data-testid="text-checkin-heading"
+                >
+                  Welcome back. Did you get a chance to try it?
                 </p>
-                <p className="mt-1 text-sm leading-relaxed">
-                  {afterDidntWork.nextShift.text}
-                </p>
-              </div>
-              <div className="mt-4">
-                <button
-                  type="button"
-                  onClick={onDismiss}
-                  className="rounded-full bg-primary text-primary-foreground px-5 py-2 text-sm font-medium theme-primary-btn cursor-pointer"
-                  data-testid="button-checkin-dismiss"
-                >
-                  Okay
-                </button>
-              </div>
-            </div>
-          ) : (
-            <div data-testid="card-checkin-exhausted">
-              <p className="mt-2 font-display text-lg text-foreground leading-snug">
-                These may not fit today. Whenever you're ready.
-              </p>
-              <div className="mt-4">
-                <button
-                  type="button"
-                  onClick={onDismiss}
-                  className="rounded-full border border-input theme-card px-5 py-2 text-sm text-card-foreground cursor-pointer"
-                  data-testid="button-checkin-dismiss"
-                >
-                  Close
-                </button>
-              </div>
-            </div>
-          )}
+                {shift && (
+                  <div className="mt-3 rounded-2xl bg-secondary/75 text-secondary-foreground px-4 py-3">
+                    <p className="text-[11px] uppercase tracking-[0.18em] text-secondary-foreground/75">
+                      {shift.moment}
+                    </p>
+                    <p className="mt-1 text-sm leading-relaxed">{shift.text}</p>
+                  </div>
+                )}
+                <div className="mt-4 grid gap-2.5 sm:grid-cols-3">
+                  <button
+                    type="button"
+                    onClick={() => setTriedFlowOpen(true)}
+                    className="rounded-full border border-input theme-card theme-card-interactive text-card-foreground py-2.5 px-4 text-sm transition cursor-pointer"
+                    data-testid="button-checkin-tried"
+                  >
+                    I tried it
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setNotYetFlowOpen(true)}
+                    className="rounded-full border border-input theme-card theme-card-interactive text-card-foreground py-2.5 px-4 text-sm transition cursor-pointer"
+                    data-testid="button-checkin-not-yet"
+                  >
+                    Not yet
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setDidntWorkOpen(true)}
+                    className="rounded-full border border-input theme-card theme-card-interactive text-card-foreground py-2.5 px-4 text-sm transition cursor-pointer"
+                    data-testid="button-checkin-didnt-work"
+                  >
+                    It didn't work for me
+                  </button>
+                </div>
+              </>
+            )}
+          </div>
         </div>
-      </div>
-    </motion.div>
+      </motion.div>
+
+      <AnimatePresence>
+        {isMakeOwnOverlay && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.22 }}
+            className="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6 bg-black/50 backdrop-blur-xs"
+            onClick={() => {
+              setDidntWorkOpen(false);
+              onDismiss();
+            }}
+            data-testid="modal-checkin-make-my-own"
+          >
+            <motion.div
+              initial={{ opacity: 0, scale: 0.96, y: 10 }}
+              animate={{ opacity: 1, scale: 1, y: 0 }}
+              exit={{ opacity: 0, scale: 0.97, y: 8 }}
+              transition={{ duration: 0.22 }}
+              onClick={(e) => e.stopPropagation()}
+              className="w-full max-w-lg rounded-3xl border border-card-border theme-card text-card-foreground p-6 sm:p-7 shadow-2xl"
+            >
+              <DidntWorkFlow
+                journey={journey}
+                onClose={() => {
+                  setDidntWorkOpen(false);
+                  onDismiss();
+                }}
+                onShowAnotherShift={() => onShowAnotherShift(journey.journey_id)}
+                onCustomShiftPlanted={() =>
+                  onCustomShiftPlanted(journey.journey_id)
+                }
+              />
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+    </>
   );
 }
 
@@ -666,8 +668,14 @@ export default function Home() {
                 setJourneys(loadJourneys());
                 setCheckinJourney(null);
               }}
-              onDidntWork={() => {
+              onShowAnotherShift={(id) => {
+                setCheckinJourney(null);
+                navigate(`/journey/${id}/rise?mode=another`);
+              }}
+              onCustomShiftPlanted={(id) => {
                 setJourneys(loadJourneys());
+                setCheckinJourney(null);
+                navigate(`/journey/${id}/planted?mode=new-shift`);
               }}
               onDismiss={() => {
                 setCheckinJourney(null);

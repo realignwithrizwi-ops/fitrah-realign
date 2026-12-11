@@ -8,8 +8,9 @@ import {
   getGetRealignVerseQueryKey,
 } from "@workspace/api-client-react";
 import {
+  getActiveShiftDisplay,
+  getRemainingShifts,
   getResumeRoute,
-  markShiftDidntWork,
   markShiftNotYet,
   type JourneyRecord,
 } from "@/lib/journeyStore";
@@ -18,6 +19,7 @@ import { useTimeTheme, type TimeTheme } from "@/lib/theme";
 import { Plant } from "@/components/Plant";
 import { PrimaryButton } from "@/components/Journey";
 import { NotYetFlow } from "@/components/NotYetFlow";
+import { DidntWorkFlow } from "@/components/DidntWorkFlow";
 import {
   FeltDifferentForm,
   type BloomOriginPoint,
@@ -278,6 +280,7 @@ export function PlantSheet({
 
   const [notYetFlowOpen, setNotYetFlowOpen] = useState(false);
   const [triedFlowOpen, setTriedFlowOpen] = useState(false);
+  const [didntWorkOpen, setDidntWorkOpen] = useState(false);
   const [expandedKind, setExpandedKind] = useState<KeepsakeKind | null>(null);
   const [isPlaying, setIsPlaying] = useState(false);
   const audioRef = useRef<HTMLAudioElement | null>(null);
@@ -285,6 +288,7 @@ export function PlantSheet({
   useEffect(() => {
     setNotYetFlowOpen(false);
     setTriedFlowOpen(false);
+    setDidntWorkOpen(false);
     setExpandedKind(null);
   }, [journey?.journey_id]);
 
@@ -358,10 +362,7 @@ export function PlantSheet({
     journey && option
       ? option.feelings.find((f) => f.id === journey.feeling_id)
       : undefined;
-  const shift =
-    journey && option
-      ? option.shifts.find((s) => s.id === journey.current_shift_id)
-      : undefined;
+  const shift = journey ? getActiveShiftDisplay(journey) : null;
 
   const unfinished = Boolean(
     journey &&
@@ -415,7 +416,7 @@ export function PlantSheet({
       });
     }
     if (hasOwnWords) {
-      list.push({ id: "ownWords", label: "In her own words", tintIndex: 2 });
+      list.push({ id: "ownWords", label: "My reflection", tintIndex: 2 });
     }
     if (shift) {
       list.push({
@@ -814,6 +815,21 @@ export function PlantSheet({
                       onClose();
                     }}
                   />
+                ) : didntWorkOpen && getRemainingShifts(journey).length > 0 ? (
+                  <DidntWorkFlow
+                    journey={journey}
+                    onShowAnotherShift={() => {
+                      setDidntWorkOpen(false);
+                      onClose();
+                      navigate(`/journey/${journey.journey_id}/rise?mode=another`);
+                    }}
+                    onCustomShiftPlanted={() => {
+                      setDidntWorkOpen(false);
+                      onUpdated();
+                      onClose();
+                      navigate(`/journey/${journey.journey_id}/planted?mode=new-shift`);
+                    }}
+                  />
                 ) : (
                   <>
                     <div className="flex flex-wrap items-baseline justify-between gap-2">
@@ -855,10 +871,7 @@ export function PlantSheet({
                       </button>
                       <button
                         type="button"
-                        onClick={() => {
-                          markShiftDidntWork(journey.journey_id);
-                          onUpdated();
-                        }}
+                        onClick={() => setDidntWorkOpen(true)}
                         className="rounded-full border border-input theme-card theme-card-interactive text-card-foreground py-2.5 px-4 text-sm sm:text-base transition cursor-pointer"
                         data-testid="button-didnt-work"
                       >
@@ -1205,6 +1218,46 @@ export function PlantSheet({
               </div>
             </div>
           </div>
+
+          {/* Closable overlay when no authored shifts remain ("Make my own") */}
+          <AnimatePresence>
+            {didntWorkOpen && getRemainingShifts(journey).length === 0 && (
+              <motion.div
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                exit={{ opacity: 0 }}
+                transition={{ duration: 0.22 }}
+                className="fixed inset-0 z-[115] flex items-center justify-center p-4 sm:p-6 bg-black/55 backdrop-blur-xs"
+                onClick={() => setDidntWorkOpen(false)}
+                data-testid="modal-make-my-own"
+              >
+                <motion.div
+                  initial={prefersReduced ? { opacity: 0 } : { opacity: 0, scale: 0.96, y: 12 }}
+                  animate={{ opacity: 1, scale: 1, y: 0 }}
+                  exit={prefersReduced ? { opacity: 0 } : { opacity: 0, scale: 0.97, y: 8 }}
+                  transition={{ duration: 0.25 }}
+                  onClick={(e) => e.stopPropagation()}
+                  className="w-full max-w-lg rounded-3xl border border-card-border theme-card text-card-foreground p-6 sm:p-7 shadow-2xl"
+                >
+                  <DidntWorkFlow
+                    journey={journey}
+                    onClose={() => setDidntWorkOpen(false)}
+                    onShowAnotherShift={() => {
+                      setDidntWorkOpen(false);
+                      onClose();
+                      navigate(`/journey/${journey.journey_id}/rise?mode=another`);
+                    }}
+                    onCustomShiftPlanted={() => {
+                      setDidntWorkOpen(false);
+                      onUpdated();
+                      onClose();
+                      navigate(`/journey/${journey.journey_id}/planted?mode=new-shift`);
+                    }}
+                  />
+                </motion.div>
+              </motion.div>
+            )}
+          </AnimatePresence>
 
           {/* Expanded comfortable reading modal when tapping any keepsake */}
           <AnimatePresence>
