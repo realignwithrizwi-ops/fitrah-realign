@@ -608,6 +608,30 @@
   animation: twinkle 4.2s ease-in-out infinite;
 }
 
+/* Memory Garden botanical keepsake paper texture & calm float (CSS/SVG only) */
+.keepsake-paper {
+  position: relative;
+  overflow: hidden;
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+}
+.keepsake-paper::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0.04;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.82' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+
+@keyframes keepsake-float {
+  0%, 100% { transform: translateY(0px); }
+  50% { transform: translateY(-4px); }
+}
+.keepsake-float {
+  animation: keepsake-float 6.4s ease-in-out infinite;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .sway,
   .plant-sway,
@@ -615,7 +639,8 @@
   .cloud-drift,
   .lantern-sway,
   .seed-glow,
-  .twinkle {
+  .twinkle,
+  .keepsake-float {
     animation: none !important;
   }
   .theme-transitions-ready body,

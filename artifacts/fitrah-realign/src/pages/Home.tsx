@@ -286,7 +286,8 @@ const DEV_SAMPLE_SHEET_JOURNEY: JourneyRecord = {
   created_at: new Date().toISOString(),
   updated_at: new Date().toISOString(),
   tried_at: new Date().toISOString(),
-  felt_different_answer: null,
+  felt_different_chips: ["I felt calmer", "A little lighter"],
+  felt_different_answer: "I sat for five quiet minutes before Maghrib and didn't rush.",
   felt_different_skipped: false,
 };
 
