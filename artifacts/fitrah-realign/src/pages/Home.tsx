@@ -345,7 +345,7 @@ export default function Home() {
   });
 
   // Golden-orb bloom reward state
-  const [stageHoldId, setStageHoldId] = useState<string | null>(null);
+  const [gatheringGlowId, setGatheringGlowId] = useState<string | null>(null);
   const [justBloomedId, setJustBloomedId] = useState<string | null>(null);
   const [bloomedMessageJourneyId, setBloomedMessageJourneyId] = useState<
     string | null
@@ -395,45 +395,50 @@ export default function Home() {
       origin: BloomOriginPoint,
     ) => {
       clearRewardTimers();
-      // Persist immediately so localStorage is always up to date even on reload
-      completeShiftTriedWithReflection(journeyId, chips, answer);
 
-      // Close active card / sheet automatically
+      // Close active card / sheet automatically while keeping plant at Stage 2
       setCheckinJourney(null);
       setFeltJourney(null);
       setSelectedJourneyId(null);
 
       if (prefersReduced) {
+        completeShiftTriedWithReflection(journeyId, chips, answer);
         setJourneys(loadJourneys());
         setHighlightedId(journeyId);
         setJustBloomedId(journeyId);
         setBloomedMessageJourneyId(journeyId);
-        const tClear = window.setTimeout(() => setJustBloomedId(null), 2200);
+        const tClear = window.setTimeout(() => setJustBloomedId(null), 1600);
         rewardTimersRef.current.push(tClear);
         return;
       }
 
-      // Visually hold at stage 2 while the golden orb rises and travels to her flower
-      setStageHoldId(journeyId);
-      setJourneys(loadJourneys());
-
+      // Ensure the garden bed is visible behind the card and compute real bud position
       const gardenEl = document.getElementById("my-garden");
-      gardenEl?.scrollIntoView({ behavior: "smooth", block: "center" });
+      const plantEl = document.querySelector<HTMLElement>(
+        `[data-testid="button-plant-${journeyId}"]`,
+      );
+      const rectBeforeScroll = (plantEl ?? gardenEl)?.getBoundingClientRect();
+      const needsScroll =
+        !rectBeforeScroll ||
+        rectBeforeScroll.top < 40 ||
+        rectBeforeScroll.bottom > window.innerHeight - 40;
 
-      // Measure flower position once the scroll begins settling (~450ms)
+      if (needsScroll) {
+        gardenEl?.scrollIntoView({ behavior: "smooth", block: "center" });
+      }
+
+      // Compute destination from the actual plant element (small delay only if scrolling)
+      const launchDelay = needsScroll ? 280 : 0;
       const tLaunch = window.setTimeout(() => {
-        const plantEl = document.querySelector<HTMLElement>(
+        const livePlant = document.querySelector<HTMLElement>(
           `[data-testid="button-plant-${journeyId}"]`,
         );
-        const targetRect =
-          plantEl?.getBoundingClientRect() ??
-          gardenEl?.getBoundingClientRect();
-
+        const targetRect = (livePlant ?? gardenEl)?.getBoundingClientRect();
         const toX = targetRect
           ? targetRect.left + targetRect.width / 2
           : window.innerWidth / 2;
         const toY = targetRect
-          ? targetRect.top + targetRect.height * 0.35
+          ? targetRect.top + targetRect.height * 0.32
           : window.innerHeight * 0.35;
 
         setOrbFlight({
@@ -442,27 +447,36 @@ export default function Home() {
           toX,
           toY,
         });
-      }, 450);
+      }, launchDelay);
 
-      // Orb lands on the flower (~3.45s): open flower fully to stage 3 with gentle glow
-      const tBloom = window.setTimeout(() => {
+      // Beat (d): Orb lands on bud -> 1s pause with gathering glow (plant STILL stage 2)
+      const landAt = launchDelay + 2300;
+      const tLand = window.setTimeout(() => {
         setOrbFlight(null);
-        setStageHoldId(null);
+        setGatheringGlowId(journeyId);
+      }, landAt);
+
+      // Beat (e): After ~1s gathering glow, set stage 3 / status tried and smoothly open petals (~2s + bloom burst)
+      const bloomAt = landAt + 1000;
+      const tBloom = window.setTimeout(() => {
+        setGatheringGlowId(null);
+        completeShiftTriedWithReflection(journeyId, chips, answer);
+        setJourneys(loadJourneys());
         setHighlightedId(journeyId);
         setJustBloomedId(journeyId);
-      }, 3450);
+      }, bloomAt);
 
-      // Show "Alhamdulillah for the small step." near the flower once bloom settles (~5.0s)
+      // Show "Alhamdulillah for the small step." below the flower once the bloom burst finishes
+      const messageAt = bloomAt + 2100;
       const tMessage = window.setTimeout(() => {
         setBloomedMessageJourneyId(journeyId);
-      }, 5050);
+      }, messageAt);
 
-      // Clear temporary bloom-glow flag after full ~7.5s sequence completes
       const tEnd = window.setTimeout(() => {
         setJustBloomedId(null);
-      }, 7500);
+      }, bloomAt + 2800);
 
-      rewardTimersRef.current.push(tLaunch, tBloom, tMessage, tEnd);
+      rewardTimersRef.current.push(tLaunch, tLand, tBloom, tMessage, tEnd);
     },
     [clearRewardTimers, prefersReduced],
   );
@@ -500,10 +514,8 @@ export default function Home() {
     }
     return mapJourneysToGardenPlants(journeys, (j) =>
       setSelectedJourneyId(j.journey_id),
-    ).map((p) =>
-      stageHoldId && p.id === stageHoldId ? { ...p, stage: 2 as const } : p,
     );
-  }, [isStagePreview, journeys, stageHoldId]);
+  }, [isStagePreview, journeys]);
 
   const selectedJourney = useMemo(() => {
     if (!selectedJourneyId) return null;
@@ -528,6 +540,7 @@ export default function Home() {
       <GardenScene
         plants={gardenPlants}
         highlightedId={highlightedId}
+        gatheringGlowId={gatheringGlowId}
         justBloomedId={justBloomedId}
         bloomedMessageJourneyId={bloomedMessageJourneyId}
         eyebrow={
@@ -579,47 +592,66 @@ export default function Home() {
         }
       />
 
-      {/* Soft golden light orb travelling from the card to her flower */}
+      {/* Soft golden light orb with faint glow trail travelling from the card to her bud */}
       <AnimatePresence>
         {orbFlight && !prefersReduced && (
-          <motion.div
-            key="golden-bloom-orb"
+          <div
+            key="golden-bloom-orb-group"
             aria-hidden
-            data-testid="golden-bloom-orb"
-            className="pointer-events-none fixed z-50 h-9 w-9 -ml-4.5 -mt-4.5 rounded-full"
-            style={{
-              background:
-                "radial-gradient(circle, #fff9dc 0%, #f5d37e 45%, rgba(242, 200, 102, 0.28) 72%, transparent 100%)",
-              boxShadow:
-                "0 0 28px 10px rgba(245, 211, 126, 0.55), 0 0 60px 18px rgba(245, 211, 126, 0.25)",
-            }}
-            initial={{
-              x: orbFlight.fromX,
-              y: orbFlight.fromY,
-              scale: 0.45,
-              opacity: 0,
-            }}
-            animate={{
-              x: [
-                orbFlight.fromX,
-                (orbFlight.fromX + orbFlight.toX) / 2,
-                orbFlight.toX,
-              ],
-              y: [
-                orbFlight.fromY,
-                Math.min(orbFlight.fromY, orbFlight.toY) - 70,
-                orbFlight.toY,
-              ],
-              scale: [0.6, 1.15, 0.9, 1.5, 0.2],
-              opacity: [0, 1, 1, 0.95, 0],
-            }}
-            exit={{ opacity: 0 }}
-            transition={{
-              duration: 3.0,
-              times: [0, 0.45, 0.84, 0.94, 1],
-              ease: [0.22, 1, 0.36, 1],
-            }}
-          />
+            className="pointer-events-none fixed inset-0 z-50"
+          >
+            {[0, 1, 2].map((trailIdx) => {
+              const isMain = trailIdx === 0;
+              const delay = trailIdx * 0.11;
+              const riseY = orbFlight.fromY - 42;
+              const midX = (orbFlight.fromX + orbFlight.toX) / 2;
+              const midY = Math.min(riseY, orbFlight.toY) - 64;
+              return (
+                <motion.div
+                  key={trailIdx}
+                  data-testid={isMain ? "golden-bloom-orb" : undefined}
+                  className={
+                    isMain
+                      ? "fixed h-9 w-9 -ml-4.5 -mt-4.5 rounded-full"
+                      : trailIdx === 1
+                        ? "fixed h-6 w-6 -ml-3 -mt-3 rounded-full"
+                        : "fixed h-4 w-4 -ml-2 -mt-2 rounded-full"
+                  }
+                  style={{
+                    background: isMain
+                      ? "radial-gradient(circle, #fffbe2 0%, #f5d37e 48%, rgba(242, 200, 102, 0.28) 74%, transparent 100%)"
+                      : "radial-gradient(circle, rgba(255, 248, 214, 0.72) 0%, rgba(245, 211, 126, 0.28) 55%, transparent 100%)",
+                    boxShadow: isMain
+                      ? "0 0 26px 10px rgba(245, 211, 126, 0.55), 0 0 56px 16px rgba(245, 211, 126, 0.22)"
+                      : "0 0 14px 4px rgba(245, 211, 126, 0.3)",
+                  }}
+                  initial={{
+                    x: orbFlight.fromX,
+                    y: orbFlight.fromY,
+                    scale: isMain ? 0.5 : 0.4,
+                    opacity: 0,
+                  }}
+                  animate={{
+                    x: [orbFlight.fromX, orbFlight.fromX, midX, orbFlight.toX],
+                    y: [orbFlight.fromY, riseY, midY, orbFlight.toY],
+                    scale: isMain
+                      ? [0.5, 1.05, 1.15, 0.92]
+                      : [0.35, 0.85, 0.75, 0.25],
+                    opacity: isMain
+                      ? [0, 1, 1, 0.95]
+                      : [0, 0.55, 0.42, 0],
+                  }}
+                  exit={{ opacity: 0 }}
+                  transition={{
+                    duration: 2.3 - delay,
+                    delay,
+                    times: [0, 0.2, 0.62, 1],
+                    ease: [0.22, 1, 0.36, 1],
+                  }}
+                />
+              );
+            })}
+          </div>
         )}
       </AnimatePresence>
 

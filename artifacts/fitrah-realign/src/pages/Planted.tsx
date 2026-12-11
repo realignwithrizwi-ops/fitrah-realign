@@ -184,19 +184,11 @@ export default function Planted() {
         </div>
       </div>
 
-      {/* Bottom navigation actions — stays until she chooses to leave */}
-      <div className="mt-7 flex flex-col items-center gap-3">
+      {/* Bottom navigation action — stays until she chooses to leave */}
+      <div className="mt-7 flex flex-col items-center">
         <PrimaryButton testId="button-go-to-garden" onClick={goToGarden}>
           Go to my garden
         </PrimaryButton>
-        <button
-          type="button"
-          onClick={goToGarden}
-          data-testid="button-skip-reminder"
-          className="text-sm text-muted-foreground underline underline-offset-4 decoration-current/45 hover:text-foreground transition cursor-pointer"
-        >
-          Skip reminder
-        </button>
       </div>
     </motion.section>
   );

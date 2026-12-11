@@ -237,6 +237,7 @@ export function GardenScene({
   action,
   period: forcedTheme,
   highlightedId,
+  gatheringGlowId,
   justBloomedId,
   bloomedMessageJourneyId,
 }: {
@@ -247,6 +248,7 @@ export function GardenScene({
   action?: React.ReactNode;
   period?: TimeTheme;
   highlightedId?: string | null;
+  gatheringGlowId?: string | null;
   justBloomedId?: string | null;
   bloomedMessageJourneyId?: string | null;
 }) {
@@ -680,18 +682,26 @@ export function GardenScene({
                           }}
                         />
                       )}
-                      {/* Gentle reward line near the newly bloomed flower */}
-                      {item.id === bloomedMessageJourneyId && (
+                      {/* Gathering golden glow on the bud during the 1s pause before blooming */}
+                      {item.id === gatheringGlowId && (
                         <motion.span
-                          initial={{ opacity: 0, y: 6 }}
-                          animate={{ opacity: 1, y: 0 }}
-                          exit={{ opacity: 0, y: -4 }}
-                          transition={{ duration: 0.7 }}
-                          className="pointer-events-none absolute -top-11 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-full border border-[#f5e3b8]/45 bg-[#1b2420]/78 px-3.5 py-1.5 font-display italic text-xs sm:text-sm text-[#fdf5e6] shadow-md backdrop-blur-xs z-50"
-                          data-testid="text-alhamdulillah-bloom"
-                        >
-                          Alhamdulillah for the small step.
-                        </motion.span>
+                          aria-hidden
+                          initial={{ opacity: 0.3, scale: 0.65 }}
+                          animate={{
+                            opacity: [0.45, 0.95, 1],
+                            scale: [0.7, 1.15, 1.3],
+                          }}
+                          transition={{
+                            duration: prefersReduced ? 0 : 1.0,
+                            ease: "easeInOut",
+                          }}
+                          className="pointer-events-none absolute top-[18%] left-1/2 -translate-x-1/2 h-16 w-16 rounded-full z-30"
+                          style={{
+                            background:
+                              "radial-gradient(circle, rgba(255, 249, 220, 0.95) 0%, rgba(245, 211, 126, 0.6) 42%, rgba(245, 211, 126, 0.14) 70%, transparent 100%)",
+                          }}
+                          data-testid="bud-gathering-glow"
+                        />
                       )}
                       <Plant
                         id={item.id}
@@ -731,6 +741,18 @@ export function GardenScene({
                   );
                 })}
               </div>
+              {bloomedMessageJourneyId && (
+                <motion.p
+                  initial={{ opacity: 0 }}
+                  animate={{ opacity: 1 }}
+                  exit={{ opacity: 0 }}
+                  transition={{ duration: 0.7 }}
+                  className="pointer-events-none pb-2 text-center font-display italic text-base sm:text-lg text-[#f7efe0] [text-shadow:0_1px_6px_rgba(12,16,24,0.65)]"
+                  data-testid="text-alhamdulillah-bloom"
+                >
+                  Alhamdulillah for the small step.
+                </motion.p>
+              )}
             </div>
           )}
         </div>

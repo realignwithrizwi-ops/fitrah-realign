@@ -231,29 +231,54 @@ export function Plant({
           </g>
         )}
 
-        {/* Stage 3 soft radiant glow behind the bloom */}
+        {/* Stage 3 soft radiant glow + gentle bloom burst of light */}
         {stage === 3 && (
-          <motion.circle
-            key={`glow-${animateKey ?? "steady"}`}
-            cx={tipX}
-            cy={stemTop - 4}
-            r={34}
-            fill={`url(#${glowGradId})`}
-            initial={
-              prefersReduced
-                ? false
-                : justBloomed
-                  ? { scale: 0.5, opacity: 0 }
-                  : { scale: 0.92, opacity: 0.75 }
-            }
-            animate={
-              justBloomed && !prefersReduced
-                ? { scale: [0.6, 1.32, 1], opacity: [0, 1, 0.9] }
-                : { scale: 1, opacity: 0.9 }
-            }
-            transition={{ duration: justBloomed ? 1.5 : 1.1, ease: "easeOut" }}
-            style={{ transformOrigin: `${tipX}px ${stemTop - 4}px` }}
-          />
+          <>
+            <motion.circle
+              key={`glow-${animateKey ?? "steady"}`}
+              cx={tipX}
+              cy={stemTop - 4}
+              r={34}
+              fill={`url(#${glowGradId})`}
+              initial={
+                prefersReduced
+                  ? false
+                  : justBloomed
+                    ? { scale: 0.45, opacity: 0.2 }
+                    : { scale: 0.92, opacity: 0.75 }
+              }
+              animate={
+                justBloomed && !prefersReduced
+                  ? { scale: [0.45, 0.95, 1.48, 1.04], opacity: [0.2, 0.65, 1, 0.9] }
+                  : { scale: 1, opacity: 0.9 }
+              }
+              transition={{
+                duration: justBloomed ? 2.2 : 1.1,
+                times: justBloomed ? [0, 0.55, 0.85, 1] : undefined,
+                ease: "easeOut",
+              }}
+              style={{ transformOrigin: `${tipX}px ${stemTop - 4}px` }}
+            />
+            {justBloomed && !prefersReduced && (
+              <motion.circle
+                key={`burst-${animateKey ?? "burst"}`}
+                cx={tipX}
+                cy={stemTop - 4}
+                r={26}
+                fill="none"
+                stroke="#f8e3a8"
+                strokeWidth="2"
+                initial={{ scale: 0.5, opacity: 0 }}
+                animate={{ scale: [0.5, 1.95], opacity: [0, 0.75, 0] }}
+                transition={{
+                  delay: 1.55,
+                  duration: 0.95,
+                  ease: "easeOut",
+                }}
+                style={{ transformOrigin: `${tipX}px ${stemTop - 4}px` }}
+              />
+            )}
+          </>
         )}
 
         {/* Bloom head */}
@@ -264,15 +289,19 @@ export function Plant({
               ? false
               : growing
                 ? { scale: 0.55, opacity: 0.85 }
-                : { scale: 0.65, opacity: 0.2 }
+                : justBloomed
+                  ? { scale: 0.45, opacity: 0.45 }
+                  : { scale: 0.65, opacity: 0.2 }
           }
           animate={
             growing && !prefersReduced
               ? { scale: [0.55, 1.06, 1], opacity: 1 }
-              : { scale: 1, opacity: 1 }
+              : justBloomed && !prefersReduced
+                ? { scale: [0.45, 1.05, 1], opacity: 1 }
+                : { scale: 1, opacity: 1 }
           }
           transition={{
-            duration: growing ? 1.5 : 1.05,
+            duration: growing ? 1.5 : justBloomed ? 2.0 : 1.05,
             delay: growing ? 0.35 : 0,
             ease: [0.22, 1, 0.36, 1],
           }}
