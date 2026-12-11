@@ -34,6 +34,7 @@ export interface JourneyRecord {
   tried_at: string | null;
   felt_different_answer: string | null;
   felt_different_skipped: boolean;
+  reminder_set?: boolean;
 }
 
 const STORAGE_KEY = "fitrah_realign_journeys_v1";
@@ -341,6 +342,13 @@ export function skipFeltDifferentPrompt(journeyId: string): JourneyRecord | null
       felt_different_skipped: true,
     };
   });
+}
+
+export function markReminderSet(journeyId: string): JourneyRecord | null {
+  return updateJourneyInternal(journeyId, (current) => ({
+    ...current,
+    reminder_set: true,
+  }));
 }
 
 /**

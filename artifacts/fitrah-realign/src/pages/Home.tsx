@@ -10,6 +10,7 @@ import {
   loadJourneys,
   markCheckinShownThisVisit,
   markFeltDifferentShownThisVisit,
+  markReminderSet,
   markShiftDidntWork,
   markShiftNotYet,
   markShiftTried,
@@ -26,6 +27,7 @@ import {
 } from "@/components/GardenScene";
 import { PlantSheet } from "@/components/PlantSheet";
 import { NotYetFlow } from "@/components/NotYetFlow";
+import { downloadTomorrowCheckinIcs } from "@/lib/calendarReminder";
 import {
   HIGHLIGHT_JOURNEY_SESSION_KEY,
   JUST_PLANTED_SESSION_KEY,
@@ -308,6 +310,12 @@ export default function Home() {
   const returning = useMemo(() => isReturningVisitor(), []);
 
   // Read any just-planted info from Rise before evaluating check-ins
+  const devReminderPreview = useMemo(() => {
+    if (!import.meta.env.DEV || typeof window === "undefined") return null;
+    const p = new URLSearchParams(window.location.search).get("preview");
+    return p === "reminder" || p === "reminder-open" ? p : null;
+  }, []);
+
   const [justPlanted] = useState<{
     journeyId: string;
     isFirstPlant: boolean;
@@ -326,11 +334,24 @@ export default function Home() {
   });
 
   const [gardenNotice, setGardenNotice] = useState<string | null>(() => {
+    if (devReminderPreview) {
+      return "Your flower is growing. Try your shift, and tomorrow we'll see what blooms.";
+    }
     if (!justPlanted) return null;
     return justPlanted.isFirstPlant
       ? "Your first bud is planted."
       : "Your flower is growing. Try your shift, and tomorrow we'll see what blooms.";
   });
+
+  const [reminderOpen, setReminderOpen] = useState(
+    () => devReminderPreview === "reminder-open",
+  );
+  const [reminderTime, setReminderTime] = useState("20:00");
+  const [reminderAdded, setReminderAdded] = useState(false);
+  const reminderOpenRef = useRef(reminderOpen);
+  useEffect(() => {
+    reminderOpenRef.current = reminderOpen;
+  }, [reminderOpen]);
 
   const forceCheckinNow = useMemo(() => {
     if (!import.meta.env.DEV || typeof window === "undefined") return false;
@@ -416,7 +437,10 @@ export default function Home() {
     window.addEventListener("scroll", onScroll, { passive: true });
 
     const interval = window.setInterval(() => {
-      const recentlyActive = isTouching || Date.now() - lastActivityAt < 1500;
+      const recentlyActive =
+        isTouching ||
+        reminderOpenRef.current ||
+        Date.now() - lastActivityAt < 1500;
       if (recentlyActive) return;
 
       remainingMs -= 250;
@@ -551,17 +575,79 @@ export default function Home() {
 
       <AnimatePresence mode="wait">
         {gardenNotice && (
-          <motion.p
-            key={gardenNotice}
+          <motion.div
+            key="garden-notice-block"
             initial={{ opacity: 0, y: 4 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -4 }}
             transition={{ duration: 0.7 }}
-            className="mx-auto max-w-xl px-5 pt-4 text-center text-sm font-display italic text-muted-foreground"
-            data-testid="text-garden-notice"
+            className="mx-auto max-w-xl px-5 pt-4 text-center"
+            data-testid="garden-notice-container"
           >
-            {gardenNotice}
-          </motion.p>
+            <p
+              className="text-sm font-display italic text-muted-foreground"
+              data-testid="text-garden-notice"
+            >
+              {gardenNotice}
+            </p>
+
+            <div className="mt-3 flex flex-col items-center gap-2.5">
+              {!reminderOpen && !reminderAdded && (
+                <button
+                  type="button"
+                  onClick={() => setReminderOpen(true)}
+                  data-testid="button-remind-tomorrow"
+                  className="rounded-full border border-input theme-card theme-card-interactive text-card-foreground px-4 py-1.5 text-xs sm:text-sm transition cursor-pointer"
+                >
+                  Remind me tomorrow
+                </button>
+              )}
+
+              {reminderOpen && (
+                <div
+                  className="w-full max-w-xs sm:max-w-sm rounded-2xl border border-card-border/80 theme-card px-4 py-3 flex flex-wrap items-center justify-center gap-2.5 shadow-sm"
+                  data-testid="panel-remind-tomorrow"
+                >
+                  <label className="sr-only" htmlFor="reminder-time-input">
+                    Reminder time
+                  </label>
+                  <input
+                    id="reminder-time-input"
+                    type="time"
+                    value={reminderTime}
+                    onChange={(e) => setReminderTime(e.target.value)}
+                    data-testid="input-reminder-time"
+                    className="rounded-full border border-input theme-input px-3 py-1.5 text-sm text-foreground outline-none focus:ring-2 focus:ring-primary/30"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => {
+                      downloadTomorrowCheckinIcs(reminderTime);
+                      if (justPlanted?.journeyId) {
+                        markReminderSet(justPlanted.journeyId);
+                        setJourneys(loadJourneys());
+                      }
+                      setReminderAdded(true);
+                      setReminderOpen(false);
+                    }}
+                    data-testid="button-add-to-calendar"
+                    className="rounded-full border border-input bg-secondary/85 text-secondary-foreground px-4 py-1.5 text-sm transition hover:opacity-90 cursor-pointer"
+                  >
+                    Add to my calendar
+                  </button>
+                </div>
+              )}
+
+              {reminderAdded && (
+                <p
+                  className="text-xs text-muted-foreground"
+                  data-testid="text-reminder-added"
+                >
+                  Calendar reminder downloaded.
+                </p>
+              )}
+            </div>
+          </motion.div>
         )}
       </AnimatePresence>
 
