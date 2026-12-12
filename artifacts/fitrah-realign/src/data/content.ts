@@ -778,6 +778,86 @@ export const REFLECTION_OPTIONS: ReflectionOptionContent[] = [
     },
     care_note: null,
   },
+  {
+    option_id: "phone-pulling-me-away",
+    group: "What I carry",
+    title: "My phone keeps pulling me away",
+    published: true,
+    feelings: [
+      { id: "distracted", label: "Distracted" },
+      { id: "guilty", label: "Guilty" },
+      { id: "frustrated", label: "Frustrated" },
+      { id: "restless", label: "Restless" },
+      { id: "scattered", label: "Scattered" },
+      { id: "disappointed-in-myself", label: "Disappointed in myself" },
+    ],
+    thoughts: [
+      {
+        id: "t1",
+        text: "I open my phone for a minute and an hour disappears.",
+        verse: "103:1-3",
+        realign_prompt:
+          "As you read this, if this next hour will never return, what do you want to spend it on?",
+      },
+      {
+        id: "t2",
+        text: "I keep procrastinating on my tasks and get lost in social media.",
+        verse: "94:7-8",
+        realign_prompt:
+          "As you read this, what is one task you already know you could stand up and begin right now?",
+      },
+      {
+        id: "t3",
+        text: "I've already wasted so much time, so there's no point trying now.",
+        verse: "11:114",
+        realign_prompt:
+          "As you read this, what is one good thing you could start this minute, however small?",
+      },
+    ],
+    question:
+      "What are you often reaching for when you pick up your phone, and what do you actually need in that moment?",
+    realign_prompt:
+      "As you read this, what is one small way you could turn your heart back to remembrance and rest?",
+    shifts: [
+      {
+        id: "s1",
+        moment: "Before sleep",
+        text: "Charge your phone away from your bed tonight.",
+      },
+      {
+        id: "s2",
+        moment: "Before salah",
+        text: "Keep your phone physically out of reach, and give your salah your full attention.",
+      },
+      {
+        id: "s3",
+        moment: "At suhoor",
+        text: "Anchor your day around salah.",
+      },
+    ],
+    practical_ideas: {
+      intro: null,
+      items: [
+        {
+          title: "Turn off non-essential notifications",
+          text: "Keep only the ones you truly need.",
+        },
+        {
+          title: "Set a gentle limit on your most-used app",
+          text: "A small pause breaks the scroll.",
+        },
+        {
+          title: "Make your screen black and white at night",
+          text: "It makes scrolling less tempting.",
+        },
+        {
+          title: "Move your Quran app to your home screen",
+          text: "Make the better choice the easier one.",
+        },
+      ],
+    },
+    care_note: null,
+  },
 ];
 
 export function getPublishedOptions(): ReflectionOptionContent[] {

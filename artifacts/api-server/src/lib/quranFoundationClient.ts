@@ -274,7 +274,71 @@ function getFallbackForReference(reference: string): RealignVersePayload | null 
 }
 
 /**
- * Fetches a verse (Arabic text_uthmani, translation 85, reciter 7 audio) for the Realign step.
+ * Expands a single verse reference ("11:114") or verse range ("103:1-3")
+ * into its individual verse keys.
+ */
+function expandVerseReference(reference: string): string[] {
+  const match = /^(\d+):(\d+)-(\d+)$/.exec(reference.trim());
+  if (!match) return [reference.trim()];
+  const surah = match[1];
+  const start = Number(match[2]);
+  const end = Number(match[3]);
+  if (!Number.isFinite(start) || !Number.isFinite(end) || end < start || end - start > 20) {
+    return [reference.trim()];
+  }
+  const keys: string[] = [];
+  for (let ayah = start; ayah <= end; ayah++) {
+    keys.push(`${surah}:${ayah}`);
+  }
+  return keys;
+}
+
+async function fetchSingleVerseFromApi(
+  verseKey: string,
+  audioBaseUrl: string,
+): Promise<{ arabic: string; translationText: string; audioUrl: string | null } | null> {
+  const encodedRef = encodeURIComponent(verseKey);
+  const params = new URLSearchParams({
+    translations: String(QURAN_GLOBAL_CONFIG.translation_id),
+    fields: "text_uthmani",
+    audio: String(QURAN_GLOBAL_CONFIG.reciter_id),
+  });
+
+  const verseResponse = await fetchQuranApiJson<{
+    verse?: {
+      verse_key?: string;
+      text_uthmani?: string;
+      translations?: Array<{ text?: string; resource_name?: string }>;
+      audio?: { url?: string; segments?: unknown };
+    };
+  }>(`/verses/by_key/${encodedRef}?${params.toString()}`);
+
+  const verse = verseResponse.verse;
+  if (!verse) return null;
+
+  if (!hasLoggedAudioStructure) {
+    hasLoggedAudioStructure = true;
+    logger.info(
+      { audio: verse.audio },
+      "Quran Foundation verse audio structure",
+    );
+  }
+
+  const arabic = (verse.text_uthmani ?? "").trim();
+  const rawTranslation = verse.translations?.[0]?.text ?? "";
+  const translationText = cleanHtmlTags(rawTranslation);
+
+  if (!arabic && !translationText) return null;
+
+  return {
+    arabic,
+    translationText,
+    audioUrl: buildAudioUrl(audioBaseUrl, verse.audio?.url),
+  };
+}
+
+/**
+ * Fetches a verse or verse range (Arabic text_uthmani, translation 85, reciter 7 audio) for the Realign step.
  * Uses root fallbacks.json (with audio_url: null) only if the API fails or times out.
  */
 export async function getRealignVerseByReference(
@@ -290,51 +354,35 @@ export async function getRealignVerseByReference(
   }
 
   try {
-    const encodedRef = encodeURIComponent(reference);
-    const params = new URLSearchParams({
-      translations: String(QURAN_GLOBAL_CONFIG.translation_id),
-      fields: "text_uthmani",
-      audio: String(QURAN_GLOBAL_CONFIG.reciter_id),
-    });
-
-    const verseResponse = await fetchQuranApiJson<{
-      verse?: {
-        verse_key?: string;
-        text_uthmani?: string;
-        translations?: Array<{ text?: string; resource_name?: string }>;
-        audio?: { url?: string; segments?: unknown };
-      };
-    }>(`/verses/by_key/${encodedRef}?${params.toString()}`);
-
-    const verse = verseResponse.verse;
-    if (!verse) {
-      return getFallbackForReference(reference);
+    const keys = expandVerseReference(reference);
+    const parts: Array<{ arabic: string; translationText: string; audioUrl: string | null }> = [];
+    for (const key of keys) {
+      const part = await fetchSingleVerseFromApi(key, creds.audioBaseUrl);
+      if (!part) {
+        return getFallbackForReference(reference);
+      }
+      parts.push(part);
     }
 
-    if (!hasLoggedAudioStructure) {
-      hasLoggedAudioStructure = true;
-      logger.info(
-        { audio: verse.audio },
-        "Quran Foundation verse audio structure",
-      );
-    }
-
-    const arabic = verse.text_uthmani ?? "";
-    const rawTranslation = verse.translations?.[0]?.text ?? "";
-    const translationText = cleanHtmlTags(rawTranslation);
+    const arabic = parts
+      .map((p) => p.arabic)
+      .filter(Boolean)
+      .join(" ");
+    const translationText = parts
+      .map((p) => p.translationText)
+      .filter(Boolean)
+      .join(" ");
 
     if (!arabic && !translationText) {
       return getFallbackForReference(reference);
     }
 
-    const audioUrl = buildAudioUrl(creds.audioBaseUrl, verse.audio?.url);
-
     return {
-      reference: verse.verse_key || reference,
+      reference,
       arabic,
       translation_name: QURAN_GLOBAL_CONFIG.translation_name,
       translation_text: translationText,
-      audio_url: audioUrl,
+      audio_url: parts[0]?.audioUrl ?? null,
     };
   } catch (err) {
     logger.warn(
